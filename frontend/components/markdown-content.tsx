@@ -4,7 +4,6 @@ import { Children, useState, type ReactElement, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
-import { CheckIcon, CopyIcon } from "@/components/icons";
 import { cleanDiagramSource } from "@/lib/mermaid-clean";
 
 /**
@@ -44,37 +43,27 @@ function MermaidCodeBlock({ source }: { source: string }) {
   }
 
   return (
-    <div className="my-3 overflow-hidden rounded-xl border border-border-base bg-surface-subtle">
-      <div className="flex items-center justify-between gap-2 border-b border-border-base py-1.5 pl-4 pr-2">
-        <span className="font-mono text-[11px] tracking-wide text-muted uppercase">mermaid</span>
+    <div className="my-4 overflow-hidden rounded-md border border-border-base bg-surface-subtle">
+      <div className="flex items-center justify-between gap-2 border-b border-border-base py-1.5 pl-3 pr-2">
+        <span className="font-mono text-xs tracking-wide text-muted uppercase">mermaid</span>
         <button
           type="button"
           onClick={copy}
-          className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] text-muted transition-[color,background-color] hover:bg-surface hover:text-foreground"
+          className="rounded-md px-2 py-1 text-xs text-muted transition-colors hover:bg-surface hover:text-foreground"
         >
-          {copied ? (
-            <>
-              <CheckIcon className="h-3.5 w-3.5" />
-              Copied
-            </>
-          ) : (
-            <>
-              <CopyIcon className="h-3.5 w-3.5" />
-              Copy
-            </>
-          )}
+          {copied ? "Copied" : "Copy"}
         </button>
       </div>
-      <pre className="scroll-slim max-h-[880px] overflow-auto p-4 font-mono text-[13px] leading-relaxed text-foreground">
+      <pre className="scroll-slim max-h-[880px] overflow-auto p-4 font-mono text-sm leading-relaxed text-foreground">
         <code>{source}</code>
       </pre>
-      <p className="border-t border-border-base px-4 py-2 text-[11.5px] text-muted">
+      <p className="border-t border-border-base px-3 py-2 text-xs text-muted">
         Paste it into{" "}
         <a
           href="https://mermaid.live"
           target="_blank"
           rel="noreferrer"
-          className="font-medium text-accent hover:underline"
+          className="font-medium text-foreground underline underline-offset-2 hover:text-accent"
         >
           mermaid.live
         </a>{" "}
@@ -107,7 +96,7 @@ export function MarkdownContent({ content, className = "" }: { content: string; 
             }
 
             return (
-              <pre className="scroll-slim my-3 max-h-[880px] overflow-auto rounded-xl border border-border-base bg-surface-subtle p-4 text-[13px] leading-relaxed">
+              <pre className="scroll-slim my-4 max-h-[880px] overflow-auto rounded-md border border-border-base bg-surface-subtle p-4 text-sm leading-relaxed">
                 {children}
               </pre>
             );

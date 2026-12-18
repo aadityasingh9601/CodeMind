@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { KeyIcon, SpinnerIcon, TrashIcon } from "@/components/icons";
+import { SpinnerIcon, TrashIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Notice } from "@/components/ui/notice";
@@ -125,15 +125,15 @@ export function ApiKeySettings() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[640px] px-5 pb-16 pt-8">
-      <div className="mb-6">
-        <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-accent">
+    <div className="mx-auto w-full max-w-[640px] px-5 pb-20 pt-10">
+      <div className="mb-8">
+        <p className="mb-1 text-xs font-semibold uppercase tracking-[0.09em] text-muted">
           Bring your own key
         </p>
-        <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] text-foreground">
+        <h1 className="text-xl font-semibold tracking-[-0.02em] text-foreground">
           API keys
         </h1>
-        <p className="mt-2 text-[13px] leading-relaxed text-muted">
+        <p className="mt-2 text-sm leading-relaxed text-muted">
           Your provider key is sent to the server once, over HTTPS, and the keys
           are encrypted at rest with a key derived from your account and the
           server&apos;s secret — the raw key is never stored. This tab just
@@ -141,48 +141,47 @@ export function ApiKeySettings() {
         </p>
       </div>
 
-      <div className="space-y-6">
+      <div className="space-y-8">
         {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
 
-        <section className="rounded-2xl border border-border-base bg-surface p-5">
-          <h2 className="mb-3 text-[15px] font-semibold text-foreground">Saved keys</h2>
+        <section className="rounded-md border border-border-base bg-surface p-6">
+          <h2 className="mb-4 text-sm font-semibold text-foreground">Saved keys</h2>
 
           {loadingKeys ? (
-            <p className="flex items-center gap-1.5 text-[12.5px] text-muted">
+            <p className="flex items-center gap-1 text-xs text-muted">
               <SpinnerIcon className="h-3.5 w-3.5" />
               Loading…
             </p>
           ) : loadError ? (
             <Notice tone="error">{loadError}</Notice>
           ) : saved.length === 0 ? (
-            <p className="text-[13px] text-muted">
+            <p className="text-sm text-muted">
               No keys saved yet. Add one below — it will be encrypted on the
               server before it reaches the key store.
             </p>
           ) : (
-            <ul className="space-y-2.5">
+            <ul className="space-y-2">
               {saved.map((row) => (
                 <li
                   key={row.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-border-base bg-surface-subtle px-3.5 py-2.5"
+                  className="flex items-center justify-between gap-3 rounded-md border border-border-base bg-surface-subtle px-3 py-2"
                 >
                   <div className="min-w-0">
-                    <p className="flex items-center gap-1.5 text-[13px] font-medium text-foreground">
-                      <KeyIcon className="h-3.5 w-3.5 shrink-0 text-muted" />
+                    <p className="flex items-center gap-1.5 truncate text-sm font-medium text-foreground">
                       <span className="truncate">
                         {row.label?.trim() || PROVIDER_LABELS[row.provider]}
                       </span>
                       {row.isExhausted ? (
-                        <span className="shrink-0 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[10.5px] font-medium text-amber-700 dark:text-amber-300">
+                        <span className="shrink-0 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-300">
                           Rate limited
                         </span>
                       ) : null}
                     </p>
-                    <p className="mt-0.5 font-mono text-[12px] text-muted">
+                    <p className="mt-0.5 font-mono text-xs text-muted">
                       {PROVIDER_LABELS[row.provider]} · …{row.keyHint}
                     </p>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1">
                     <Button
                       type="button"
                       size="sm"
@@ -210,20 +209,20 @@ export function ApiKeySettings() {
           )}
         </section>
 
-        <section className="rounded-2xl border border-border-base bg-surface p-5">
-          <h2 className="mb-3 text-[15px] font-semibold text-foreground">
+        <section className="rounded-md border border-border-base bg-surface p-6">
+          <h2 className="mb-1 text-sm font-semibold text-foreground">
             Add a key
           </h2>
-          <p className="mb-4 text-[12.5px] leading-relaxed text-muted">
+          <p className="mb-5 text-xs leading-relaxed text-muted">
             You can keep several keys per provider — the server rotates between
             them and skips any that are rate-limited.
           </p>
 
-          <form onSubmit={handleAddKey} className="space-y-4">
+          <form onSubmit={handleAddKey} className="space-y-5">
             <div>
               <label
                 htmlFor="key-provider"
-                className="mb-1.5 block text-[12.5px] font-medium text-foreground"
+                className="mb-1 block text-xs font-medium text-foreground"
               >
                 Provider
               </label>
@@ -231,7 +230,7 @@ export function ApiKeySettings() {
                 id="key-provider"
                 value={provider}
                 onChange={(e) => setProvider(e.target.value as ProviderId)}
-                className="h-11 w-full rounded-xl border border-border-base bg-surface px-3.5 text-sm text-foreground outline-none focus:border-accent focus:ring-4 focus:ring-accent/12"
+                className="h-10 w-full rounded-md border border-border-base bg-surface px-3 text-sm text-foreground outline-none focus:border-accent focus:ring-2 focus:ring-ring/25"
               >
                 {PROVIDERS.map((p) => (
                   <option key={p} value={p}>
@@ -244,7 +243,7 @@ export function ApiKeySettings() {
             <div>
               <label
                 htmlFor="key-label"
-                className="mb-1.5 block text-[12.5px] font-medium text-foreground"
+                className="mb-1 block text-xs font-medium text-foreground"
               >
                 Label <span className="font-normal text-muted">(optional)</span>
               </label>
@@ -261,7 +260,7 @@ export function ApiKeySettings() {
             <div>
               <label
                 htmlFor="key-value"
-                className="mb-1.5 block text-[12.5px] font-medium text-foreground"
+                className="mb-1 block text-xs font-medium text-foreground"
               >
                 API key
               </label>
@@ -275,11 +274,11 @@ export function ApiKeySettings() {
                 aria-invalid={keyValue.trim() !== "" && formatError !== null}
               />
               {keyValue.trim() && formatError ? (
-                <p className="mt-1.5 text-[12px] leading-relaxed text-red-600 dark:text-red-400">
+                <p className="mt-1 text-xs leading-relaxed text-red-700 dark:text-red-400">
                   {formatError}
                 </p>
               ) : null}
-              <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted">
+              <p className="mt-1 text-xs leading-relaxed text-muted">
                 Sent once, over HTTPS, and checked with the provider itself
                 before it is saved.
               </p>
@@ -297,7 +296,7 @@ export function ApiKeySettings() {
           </form>
         </section>
 
-        <p className="text-center text-[12px] leading-relaxed text-muted">
+        <p className="text-center text-xs leading-relaxed text-muted">
           Provider keys are yours. We store them encrypted and pick one of your
           saved keys each time you ask a question — rotating around any that are
           rate-limited.

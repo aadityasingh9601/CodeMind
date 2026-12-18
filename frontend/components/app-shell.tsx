@@ -24,7 +24,7 @@ export function AppShell({
   return (
     <div className="fixed inset-0 flex flex-col overflow-hidden">
       <header className="sticky top-0 z-30 border-b border-border-base bg-background/85 backdrop-blur-md">
-        <div className="mx-auto flex h-14 w-full max-w-[1180px] items-center gap-3 px-5">
+        <div className="mx-auto flex h-14 w-full max-w-[1180px] items-center gap-2 px-5">
           <Link
             href="/upload-repo"
             className="shrink-0 transition-opacity hover:opacity-80"
@@ -42,12 +42,12 @@ export function AppShell({
           </nav>
 
           {repo ? (
-            <span className="ml-1 hidden max-w-[220px] items-center gap-1.5 rounded-full border border-border-base bg-surface-subtle px-2.5 py-1 font-mono text-[12px] text-muted md:inline-flex">
+            <span className="ml-1 hidden max-w-[220px] truncate rounded-md border border-border-base bg-surface-subtle px-2 py-1 font-mono text-xs text-muted md:inline-flex">
               <span className="truncate">{repo.slug}</span>
             </span>
           ) : null}
 
-          <div className="ml-auto flex items-center gap-1.5">
+          <div className="ml-auto flex items-center gap-1">
             <ThemeToggle />
             <UserMenu />
           </div>
@@ -63,7 +63,7 @@ function NavLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <Link
       href={href}
-      className="rounded-lg px-2.5 py-1.5 text-[13.5px] font-medium text-muted transition-colors hover:bg-surface-subtle hover:text-foreground"
+      className="rounded-md px-2.5 py-1.5 text-sm font-medium text-muted transition-colors hover:bg-surface-subtle hover:text-foreground"
     >
       {children}
     </Link>

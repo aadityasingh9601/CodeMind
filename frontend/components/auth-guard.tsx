@@ -37,7 +37,7 @@ export function AuthGuard({ children }: { children: ReactNode }) {
     <main className="flex flex-1 items-center justify-center px-5">
       <div className="flex flex-col items-center gap-3">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-border-base border-t-accent" />
-        <p className="text-[13px] text-muted">
+        <p className="text-sm text-muted">
           {status === "checking" ? "Checking your session…" : "Redirecting to sign in…"}
         </p>
       </div>

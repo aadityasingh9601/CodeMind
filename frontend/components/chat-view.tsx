@@ -6,7 +6,7 @@ import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
 import { RepoSidebar } from "@/components/repo-sidebar";
-import { CopyIcon, CheckIcon, SpinnerIcon, FileIcon, ReloadIcon } from "@/components/icons";
+import { CopyIcon, CheckIcon, SpinnerIcon, ReloadIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { useSelectedRepo } from "@/hooks/use-selected-repo";
 import { useChatMode } from "@/hooks/use-chat-mode";
@@ -333,18 +333,18 @@ export function ChatView() {
             className="scroll-slim min-h-0 flex-1 overflow-y-auto"
             aria-live="polite"
           >
-            <div className="mx-auto w-full max-w-[820px] px-5 py-8">
+            <div className="mx-auto w-full max-w-[820px] px-5 py-10">
               {repo ? (
-                <div className="mb-7 flex items-center justify-between gap-3 rounded-xl border border-border-base bg-surface-subtle px-4 py-3">
+                <div className="mb-8 flex items-center justify-between gap-3 rounded-md border border-border-base bg-surface-subtle px-3 py-2.5">
                   <div className="min-w-0">
-                    <p className="text-[11px] font-medium uppercase tracking-[0.07em] text-muted">
+                    <p className="text-xs font-medium uppercase tracking-[0.07em] text-muted">
                       Connected repository
                     </p>
                     <a
                       href={repo.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="block truncate font-mono text-[13.5px] text-foreground underline-offset-4 hover:underline"
+                      className="block truncate font-mono text-sm text-foreground underline-offset-4 hover:underline"
                     >
                       {repo.slug}
                     </a>
@@ -355,13 +355,13 @@ export function ChatView() {
                   </Button>
                 </div>
               ) : (
-                <div className="mb-7 flex items-center justify-between gap-3 rounded-xl border border-dashed border-border-strong bg-surface-subtle px-4 py-3">
-                  <p className="text-[13px] text-muted">
+                <div className="mb-8 flex items-center justify-between gap-3 rounded-md border border-dashed border-border-strong bg-surface-subtle px-3 py-2.5">
+                  <p className="text-sm text-muted">
                     No repository connected yet — pick one to get grounded answers.
                   </p>
                   <a
                     href="/upload-repo"
-                    className="shrink-0 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-medium text-accent-foreground transition-[filter] hover:brightness-110"
+                    className="shrink-0 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent-hover"
                   >
                     Connect repo
                   </a>
@@ -369,36 +369,36 @@ export function ChatView() {
               )}
 
               {repo?.id && historyLoading ? (
-                <p className="mb-5 flex items-center gap-1.5 text-[12.5px] text-muted">
+                <p className="mb-4 flex items-center gap-1 text-xs text-muted">
                   <SpinnerIcon className="h-3.5 w-3.5" />
                   Loading saved conversation…
                 </p>
               ) : null}
 
               {repo && historyError ? (
-                <p className="mb-5 rounded-lg border border-border-base bg-surface-subtle px-3 py-2 text-[12.5px] leading-relaxed text-muted">
+                <p className="mb-4 rounded-md border border-border-base bg-surface-subtle px-3 py-2 text-xs leading-relaxed text-muted">
                   Couldn&apos;t load the saved conversation: {historyError}
                 </p>
               ) : null}
 
-              <div className="space-y-7">
+              <div className="space-y-8">
                 {messages.map((m) => (
                   <MessageBubble key={m.id} message={m} onRetry={repo ? handleRetry : undefined} />
                 ))}
               </div>
 
               {repo && !responding && !historyLoading && messages.length <= 2 ? (
-                <div className="mt-9">
-                  <p className="mb-3 text-[11px] font-medium uppercase tracking-[0.07em] text-muted">
+                <div className="mt-10">
+                  <p className="mb-2 text-xs font-medium uppercase tracking-[0.07em] text-muted">
                     Try asking
                   </p>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-1.5">
                     {SUGGESTIONS.map((s) => (
                       <button
                         key={s}
                         type="button"
                         onClick={() => send(s)}
-                        className="rounded-full border border-border-base bg-surface px-3.5 py-1.5 text-[13px] text-muted transition-[background-color,border-color,color] hover:border-border-strong hover:bg-surface-subtle hover:text-foreground"
+                        className="rounded-md border border-border-base bg-surface px-2.5 py-1.5 text-sm text-muted transition-colors hover:border-border-strong hover:bg-surface-subtle hover:text-foreground"
                       >
                         {s}
                       </button>
@@ -417,32 +417,32 @@ export function ChatView() {
               }}
               className="mx-auto w-full max-w-[820px] px-5 py-4"
             >
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5 px-0.5">
                 <ProviderModelSelector
                   value={{ provider, model }}
                   onChange={handleSelectionChange}
                   disabled={responding || !repo}
                   lockedProvider={chatMode === "free" ? provider : undefined}
                 />
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <div
-                    className="flex items-center gap-1.5 rounded-xl border border-border-base bg-surface px-2.5 py-1.5"
+                    className="flex items-center gap-1 rounded-md border border-border-base bg-surface px-2 py-1"
                     title={EFFORT_NOTE}
                   >
-                    <span className="text-[11px] font-medium text-muted">Effort</span>
+                    <span className="text-xs font-medium text-muted">Effort</span>
                     {(["low", "medium", "high"] as const).map((level) => (
                       <button
                         key={level}
                         type="button"
                         onClick={() => setEffort(level)}
                         disabled={responding}
-                        className={`rounded-lg px-2 py-0.5 text-[12px] capitalize disabled:opacity-60 ${effort === level ? "bg-accent text-accent-foreground" : "text-muted hover:text-foreground"}`}
+                        className={`rounded-md px-1.5 py-0.5 text-xs capitalize disabled:opacity-60 ${effort === level ? "bg-accent text-accent-foreground" : "text-muted hover:text-foreground"}`}
                       >
                         {level}
                       </button>
                     ))}
                   </div>
-                  <div className="flex items-center gap-1.5 rounded-xl border border-border-base bg-surface px-2.5 py-1.5">
+                  <div className="flex items-center gap-1 rounded-md border border-border-base bg-surface px-2 py-1">
                     <button
                       type="button"
                       onClick={() => {
@@ -450,26 +450,26 @@ export function ChatView() {
                         setProvider("openrouter");
                         setModel(firstModel("openrouter"));
                       }}
-                      className={`rounded-lg px-2 py-0.5 text-[12px] ${chatMode === "free" ? "bg-accent text-accent-foreground" : "text-muted hover:text-foreground"}`}
+                      className={`rounded-md px-1.5 py-0.5 text-xs ${chatMode === "free" ? "bg-accent text-accent-foreground" : "text-muted hover:text-foreground"}`}
                     >
                       Free
                     </button>
                     <button
                       type="button"
                       onClick={() => setChatMode("byok")}
-                      className={`rounded-lg px-2 py-0.5 text-[12px] ${chatMode === "byok" ? "bg-accent text-accent-foreground" : "text-muted hover:text-foreground"}`}
+                      className={`rounded-md px-1.5 py-0.5 text-xs ${chatMode === "byok" ? "bg-accent text-accent-foreground" : "text-muted hover:text-foreground"}`}
                     >
                       Your API key
                     </button>
                   </div>
                   {chatMode === "free" && usage ? (
-                    <div className="rounded-xl border border-border-base bg-surface px-2.5 py-1.5 text-[12px] text-muted">
+                    <div className="rounded-md border border-border-base bg-surface px-2 py-1 text-xs text-muted">
                       {Math.round(usage.used / 1000)}K/{Math.round(usage.limit / 1000)}K used
                     </div>
                   ) : null}
                 </div>
               </div>
-              <div className="flex items-end gap-2.5 rounded-2xl border border-border-base bg-surface p-2 shadow-[0_1px_2px_rgba(0,0,0,0.04)] focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/12">
+              <div className="flex items-end gap-1.5 rounded-md border border-border-base bg-surface p-1.5 focus-within:border-accent focus-within:ring-2 focus-within:ring-ring/25">
                 <textarea
                   ref={textareaRef}
                   rows={1}
@@ -488,19 +488,19 @@ export function ChatView() {
                       : "Connect a repository to start asking…"
                   }
                   disabled={responding || !repo}
-                  className="scroll-slim max-h-[200px] min-h-[38px] flex-1 resize-none bg-transparent px-2.5 py-2 text-[14px] leading-relaxed text-foreground outline-none placeholder:text-muted/70 disabled:opacity-60"
+                  className="scroll-slim max-h-[200px] min-h-9 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm leading-relaxed text-foreground outline-none placeholder:text-muted/80 disabled:opacity-60"
                 />
                 <Button
                   type="submit"
                   size="md"
                   disabled={responding || !repo || !input.trim()}
-                  className="h-[38px] shrink-0 rounded-xl px-4"
+                  className="h-9 shrink-0 px-3.5"
                   aria-label={responding ? "Working on your question…" : "Send message"}
                 >
                   {responding ? "Working…" : "Send"}
                 </Button>
               </div>
-              <p className="mt-2 px-1 text-[11.5px] text-muted">
+              <p className="mt-1.5 px-0.5 text-xs text-muted">
                 {repo
                   ? `Enter to send · Shift+Enter for a new line. Answers cite the files they used.`
                   : "Connect a repository on /upload-repo, then this chat reads only its code."}
@@ -537,7 +537,7 @@ const MessageBubble = memo(function MessageBubble({
   if (message.role === "user") {
     return (
       <div className="group relative flex justify-end">
-        <div className="max-w-[85%] rounded-2xl rounded-br-md bg-accent px-4 py-2.5 text-[14px] leading-relaxed text-accent-foreground whitespace-pre-wrap">
+        <div className="max-w-[82%] rounded-md bg-accent px-3.5 py-2.5 text-sm leading-relaxed text-accent-foreground whitespace-pre-wrap">
           {message.content}
         </div>
         {onRetry ? (
@@ -546,7 +546,7 @@ const MessageBubble = memo(function MessageBubble({
             onClick={() => onRetry(message.content)}
             aria-label="Ask this question again"
             title="Ask again"
-            className="absolute -bottom-3.5 right-1 flex h-6 w-6 items-center justify-center rounded-full border border-border-base bg-background text-muted opacity-0 shadow-sm transition-[opacity,background-color,color] hover:bg-surface-subtle hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
+            className="absolute -bottom-3 right-1 flex h-6 w-6 items-center justify-center rounded-md border border-border-base bg-background text-muted opacity-0 transition-opacity hover:bg-surface-subtle hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
           >
             <ReloadIcon className="h-3.5 w-3.5" />
           </button>
@@ -558,25 +558,22 @@ const MessageBubble = memo(function MessageBubble({
   return (
     <div className="group">
       <div className="mb-2 flex items-center gap-2">
-        <span className="flex h-5 w-5 items-center justify-center rounded-md bg-accent-subtle text-[10px] font-bold text-accent">
-          AI
-        </span>
-        <span className="text-[12px] font-medium text-muted">Assistant</span>
+        <span className="text-xs font-medium text-muted">Assistant</span>
         {message.pending ? (
-          <span className="flex items-center gap-1.5 text-[11.5px] text-muted">
+          <span className="flex items-center gap-1 text-xs text-muted">
             <SpinnerIcon className="h-3 w-3" />
             thinking
           </span>
         ) : null}
       </div>
 
-      <div className="pl-7">
+      <div>
         {message.pending && !message.content ? (
           <span className="inline-block h-4 w-[2px] animate-pulse bg-accent align-text-bottom" />
         ) : (
           <Suspense
             fallback={
-              <p className="text-[13.5px] leading-relaxed text-foreground whitespace-pre-wrap">
+              <p className="text-sm leading-relaxed text-foreground whitespace-pre-wrap">
                 {message.content}
               </p>
             }
@@ -586,33 +583,30 @@ const MessageBubble = memo(function MessageBubble({
         )}
 
         {message.error ? (
-               <p className="mt-3 rounded-lg border border-border-base bg-surface-subtle px-3 py-2 text-[12.5px] leading-relaxed text-muted">
-                 {message.content ? "Note: " : ""}
-                 {message.error}
-                 {/(No API key saved|exhausted|free tier exhausted|Add your own)/i.test(message.error) ? (
-                   <Link href="/keys" className="ml-1 font-medium text-accent hover:underline">
-                     Add a key
-                   </Link>
-                 ) : null}
-               </p>
+          <p className="mt-4 rounded-md border border-border-base bg-surface-subtle px-3 py-2 text-xs leading-relaxed text-muted">
+            {message.content ? "Note: " : ""}
+            {message.error}
+            {/(No API key saved|exhausted|free tier exhausted|Add your own)/i.test(message.error) ? (
+              <Link
+                href="/keys"
+                className="ml-1 font-medium text-foreground underline underline-offset-2 hover:text-accent"
+              >
+                Add a key
+              </Link>
+            ) : null}
+          </p>
         ) : null}
 
         {message.sources?.length ? (
-          <div className="mt-3.5">
-            <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.07em] text-muted">
+          <div className="mt-5">
+            <p className="mb-1.5 text-xs font-medium uppercase tracking-[0.07em] text-muted">
               Sources
             </p>
-            <div className="flex flex-col gap-1">
+            <div className="flex flex-col gap-0.5">
               {message.sources.map((src) => (
-                <div
-                  key={src}
-                  className="flex items-center gap-2 rounded-lg border border-border-base bg-surface-subtle px-2.5 py-1.5"
-                >
-                  <FileIcon className="h-3.5 w-3.5 shrink-0 text-muted" />
-                  <span className="truncate font-mono text-[12px] text-muted">
-                    {src}
-                  </span>
-                </div>
+                <p key={src} className="truncate font-mono text-xs text-muted">
+                  {src}
+                </p>
               ))}
             </div>
           </div>
@@ -622,7 +616,7 @@ const MessageBubble = memo(function MessageBubble({
           <button
             type="button"
             onClick={copy}
-            className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] text-muted opacity-0 transition-opacity hover:bg-surface-subtle group-hover:opacity-100 focus-visible:opacity-100"
+            className="mt-3 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted opacity-0 transition-opacity hover:bg-surface-subtle group-hover:opacity-100 focus-visible:opacity-100"
           >
             {copied ? (
               <>
@@ -647,7 +641,7 @@ function IndexedFacts({ repo }: { repo: NonNullable<SelectedRepo> }) {
   if (!repo.sha) return null;
 
   return (
-    <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-muted">
+    <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
       {repo.branch ? <span className="font-mono">{repo.branch}</span> : null}
       {repo.sha ? <span className="font-mono">@ {repo.sha.slice(0, 7)}</span> : null}
       {repo.fileCount !== undefined ? (

@@ -10,11 +10,11 @@ export function Input({ className = "", trailing, ...rest }: Props) {
     <div className="relative flex items-center">
       <input
         className={
-          "h-11 w-full rounded-xl border border-border-base bg-surface px-4 text-sm " +
-          "text-foreground placeholder:text-muted/75 outline-none " +
-          "focus:border-accent focus:ring-4 focus:ring-accent/12 " +
+          "h-10 w-full rounded-md border border-border-base bg-surface px-3 text-sm " +
+          "text-foreground placeholder:text-muted/80 outline-none " +
+          "focus:border-accent focus:ring-2 focus:ring-ring/25 " +
           "disabled:opacity-60 " +
-          (trailing ? "pr-12" : "") +
+          (trailing ? "pr-11" : "") +
           ` ${className}`
         }
         {...rest}

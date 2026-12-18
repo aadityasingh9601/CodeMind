@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { User } from "@supabase/supabase-js";
-import { LogOutIcon, SpinnerIcon } from "@/components/icons";
+import { SpinnerIcon } from "@/components/icons";
 import { useSession } from "@/hooks/use-session";
 import { signOutAndRedirect } from "@/lib/auth/sign-out";
 
@@ -23,7 +23,7 @@ export function UserMenu() {
   if (status !== "authenticated" || !user) return null;
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-1.5">
       <AccountChip user={user} />
       <SignOutButton
         pending={pending}
@@ -50,7 +50,7 @@ function AccountChip({ user }: { user: User }) {
 
   return (
     <span
-      className="flex h-9 max-w-[190px] items-center gap-2 rounded-lg border border-border-base bg-surface-subtle pl-1 pr-2.5"
+      className="flex h-9 max-w-[180px] items-center gap-1.5 rounded-md border border-border-base bg-surface-subtle pl-1 pr-2"
       title={email}
     >
       {avatarUrl ? (
@@ -58,17 +58,17 @@ function AccountChip({ user }: { user: User }) {
         <img
           src={avatarUrl}
           alt=""
-          className="h-7 w-7 rounded-full object-cover"
+          className="h-7 w-7 rounded-md object-cover"
           width={28}
           height={28}
           referrerPolicy="no-referrer"
         />
       ) : (
-        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent-subtle text-[12px] font-semibold text-accent">
+        <span className="flex h-7 w-7 items-center justify-center rounded-md bg-accent-subtle text-xs font-semibold text-accent">
           {initial}
         </span>
       )}
-      <span className="hidden truncate text-[13px] text-muted md:inline">{email}</span>
+      <span className="hidden truncate text-sm text-muted md:inline">{email}</span>
     </span>
   );
 }
@@ -86,9 +86,9 @@ function SignOutButton({
       onClick={onSignOut}
       disabled={pending}
       title="Sign out"
-      className="flex h-9 items-center gap-1.5 rounded-lg border border-border-base bg-surface px-2.5 text-[13px] font-medium text-muted transition-colors hover:border-border-strong hover:bg-surface-subtle hover:text-foreground disabled:pointer-events-none disabled:opacity-55"
+      className="flex h-9 items-center gap-1 rounded-md border border-border-base bg-surface px-2.5 text-sm font-medium text-muted transition-colors hover:border-border-strong hover:bg-surface-subtle hover:text-foreground disabled:pointer-events-none disabled:opacity-55"
     >
-      {pending ? <SpinnerIcon className="h-4 w-4" /> : <LogOutIcon className="h-4 w-4" />}
+      {pending ? <SpinnerIcon className="h-4 w-4" /> : null}
       <span className="hidden sm:inline">{pending ? "Signing out…" : "Sign out"}</span>
       <span className="sr-only sm:hidden">{pending ? "Signing out…" : "Sign out"}</span>
     </button>

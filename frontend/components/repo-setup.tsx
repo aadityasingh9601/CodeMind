@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
-import { ArrowRightIcon, CheckIcon, GithubIcon, SpinnerIcon } from "@/components/icons";
+import { SpinnerIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { loadGithubRepo, type LoadedRepo } from "@/app/lib/actions/loadGithubRepo";
@@ -92,13 +92,13 @@ export function RepoSetup() {
 
   return (
     <AppShell repo={existing}>
-      <main className="flex flex-1 items-center justify-center px-5 py-14">
+      <main className="flex flex-1 items-center justify-center px-5 py-16">
         <div className="w-full max-w-[560px]">
-          <div className="mb-8 text-center">
-            <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.025em] text-foreground">
+          <div className="mb-10 text-center">
+            <h1 className="text-xl font-semibold tracking-[-0.025em] text-foreground">
               Point us at a repository
             </h1>
-            <p className="mx-auto mt-2 max-w-[420px] text-[14px] leading-relaxed text-muted">
+            <p className="mx-auto mt-2 max-w-[420px] text-sm leading-relaxed text-muted">
               We index the source so every answer can cite real files. Paste a
               GitHub URL to begin.
             </p>
@@ -106,17 +106,16 @@ export function RepoSetup() {
 
           <form
             onSubmit={handleSubmit}
-            className="rounded-2xl border border-border-base bg-surface p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_28px_-14px_rgba(0,0,0,0.14)]"
+            className="rounded-md border border-border-base bg-surface p-6"
           >
             <label
               htmlFor="repo-url"
-              className="mb-2 block text-[12.5px] font-medium text-foreground"
+              className="mb-1 block text-xs font-medium text-foreground"
             >
               GitHub repository URL
             </label>
 
-            <div className="relative">
-              <GithubIcon className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted" />
+            <div>
               <input
                 id="repo-url"
                 type="text"
@@ -131,10 +130,10 @@ export function RepoSetup() {
                 placeholder="https://github.com/pallets/click"
                 disabled={running}
                 className={
-                  "h-12 w-full rounded-xl border border-border-base bg-background pl-11 pr-4 " +
-                  "font-mono text-[13.5px] text-foreground placeholder:font-sans " +
-                  "placeholder:text-muted/70 outline-none " +
-                  "focus:border-accent focus:ring-4 focus:ring-accent/12 " +
+                  "h-10 w-full rounded-md border border-border-base bg-background px-3 " +
+                  "font-mono text-sm text-foreground placeholder:font-sans " +
+                  "placeholder:text-muted/80 outline-none " +
+                  "focus:border-accent focus:ring-2 focus:ring-ring/25 " +
                   "disabled:opacity-60"
                 }
               />
@@ -143,24 +142,24 @@ export function RepoSetup() {
             {error ? (
               <p
                 role="alert"
-                className="mt-2.5 text-[12.5px] leading-relaxed text-red-600 dark:text-red-400"
+                className="mt-2 text-xs leading-relaxed text-red-700 dark:text-red-400"
               >
                 {error}
               </p>
             ) : null}
 
             {running ? (
-              <div className="mt-5 rounded-xl border border-border-base bg-surface-subtle px-4 py-3.5">
-                <div className="flex items-center gap-2.5 text-[13.5px] text-foreground">
+              <div className="mt-6 rounded-md border border-border-base bg-surface-subtle px-3 py-3">
+                <p className="flex items-center gap-2 text-sm text-foreground">
                   <SpinnerIcon className="h-4 w-4 text-accent" />
-                  <span>Indexing repository…</span>
-                </div>
-                <ul className="mt-2.5 space-y-1 pl-6 text-[11.5px] leading-relaxed text-muted">
+                  Indexing repository…
+                </p>
+                <ul className="mt-2 space-y-1 pl-4 text-xs leading-relaxed text-muted">
                   {PIPELINE_STEPS.map((step) => (
                     <li key={step}>{step}</li>
                   ))}
                 </ul>
-                <p className="mt-2.5 pl-6 text-[11.5px] text-muted/80">
+                <p className="mt-2 pl-4 text-xs text-muted">
                   A large repository can take a few minutes. Keep this tab open.
                 </p>
               </div>
@@ -172,7 +171,7 @@ export function RepoSetup() {
               type="submit"
               size="lg"
               disabled={running || !value.trim()}
-              className="mt-5 w-full"
+              className="mt-6 w-full"
             >
               {running ? (
                 <>
@@ -180,21 +179,18 @@ export function RepoSetup() {
                   Indexing…
                 </>
               ) : (
-                <>
-                  Index this repository
-                  <ArrowRightIcon className="h-4 w-4" />
-                </>
+                "Index this repository"
               )}
             </Button>
           </form>
 
           {showExisting && existing ? (
-            <div className="mt-5 flex items-center justify-between gap-3 rounded-xl border border-border-base bg-surface-subtle px-4 py-3">
+            <div className="mt-8 flex items-center justify-between gap-3 rounded-md border border-border-base bg-surface-subtle px-3 py-2.5">
               <div className="min-w-0">
-                <p className="text-[11px] font-medium uppercase tracking-[0.07em] text-muted">
+                <p className="text-xs font-medium uppercase tracking-[0.07em] text-muted">
                   Already connected
                 </p>
-                <p className="truncate font-mono text-[13px] text-foreground">
+                <p className="truncate font-mono text-sm text-foreground">
                   {existing.slug}
                 </p>
               </div>
@@ -225,12 +221,11 @@ export function RepoSetup() {
 /** Confirmation shown for a moment before the redirect to /chat. */
 function IndexedSummary({ repo }: { repo: LoadedRepo }) {
   return (
-    <div className="mt-5 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] px-4 py-3.5">
-      <div className="flex items-center gap-2.5 text-[13.5px] font-medium text-foreground">
-        <CheckIcon className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+    <div className="mt-6 rounded-md border border-emerald-500/25 bg-emerald-500/[0.06] px-3 py-3">
+      <p className="text-sm font-medium text-foreground">
         {repo.cached ? "Already indexed — reused the stored copy" : "Indexed successfully"}
-      </div>
-      <p className="mt-2 pl-[26px] text-[12.5px] leading-relaxed text-muted">
+      </p>
+      <p className="mt-1 text-xs leading-relaxed text-muted">
         <span className="font-mono text-foreground">{repo.repo_name}</span>
         {" · "}
         {repo.file_count.toLocaleString()} files

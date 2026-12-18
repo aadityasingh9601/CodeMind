@@ -71,11 +71,10 @@ export function GoogleSignInButton({
         disabled={pending || disabled}
         aria-label={disabled ? "Sign-in unavailable: Supabase is not configured" : undefined}
         className={
-          "flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border " +
+          "flex h-10 w-full items-center justify-center gap-2 rounded-md border " +
           "border-border-base bg-surface text-sm font-medium text-foreground " +
-          "transition-[background-color,border-color,transform] " +
-          "hover:border-border-strong hover:bg-surface-subtle " +
-          "active:scale-[0.99] disabled:pointer-events-none disabled:opacity-65 " +
+          "transition-colors hover:border-border-strong hover:bg-surface-subtle " +
+          "disabled:pointer-events-none disabled:opacity-55 " +
           className
         }
       >
@@ -84,7 +83,7 @@ export function GoogleSignInButton({
       </button>
 
       {error ? (
-        <p role="alert" className="text-[12.5px] leading-relaxed text-red-600 dark:text-red-400">
+        <p role="alert" className="text-xs leading-relaxed text-red-700 dark:text-red-400">
           {error}
         </p>
       ) : null}

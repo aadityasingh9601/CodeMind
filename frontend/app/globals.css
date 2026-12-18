@@ -1,36 +1,39 @@
 @import "tailwindcss";
 
 /*
- * Design tokens. One accent hue (indigo) carries every interactive element so
- * the UI reads as a single system. Light and dark are both defined here rather
- * than relying on the OS preference, so the toggle below is authoritative.
+ * Design tokens. Neutral surfaces plus a confident, low-saturation teal accent:
+ * colour is reserved for actions and state, not used as decoration everywhere.
+ * Light and dark are explicit rather than following the OS preference, so the
+ * toggle is authoritative.
  */
 :root {
   --background: 0 0% 100%;
   --surface: 0 0% 100%;
-  --surface-subtle: 240 5% 98%;
-  --border: 240 6% 90%;
-  --border-strong: 240 6% 82%;
-  --foreground: 240 10% 10%;
-  --muted: 240 4% 46%;
-  --accent: 243 75% 59%;
+  --surface-subtle: 210 20% 97%;
+  --border: 214 16% 88%;
+  --border-strong: 214 12% 76%;
+  --foreground: 215 25% 12%;
+  --muted: 215 12% 38%;
+  --accent: 175 84% 26%;
+  --accent-hover: 175 84% 21%;
   --accent-foreground: 0 0% 100%;
-  --accent-subtle: 243 100% 97%;
-  --ring: 243 75% 59%;
+  --accent-subtle: 174 48% 94%;
+  --ring: 175 84% 32%;
 }
 
 :root[data-theme="dark"] {
-  --background: 240 10% 7%;
-  --surface: 240 10% 9%;
-  --surface-subtle: 240 8% 12%;
-  --border: 240 6% 20%;
-  --border-strong: 240 6% 28%;
-  --foreground: 240 20% 96%;
-  --muted: 240 6% 62%;
-  --accent: 243 75% 68%;
-  --accent-foreground: 240 10% 7%;
-  --accent-subtle: 243 30% 16%;
-  --ring: 243 75% 68%;
+  --background: 215 24% 8%;
+  --surface: 215 22% 11%;
+  --surface-subtle: 215 18% 15%;
+  --border: 214 14% 24%;
+  --border-strong: 214 12% 36%;
+  --foreground: 210 24% 96%;
+  --muted: 214 14% 72%;
+  --accent: 172 72% 58%;
+  --accent-hover: 172 76% 66%;
+  --accent-foreground: 175 85% 8%;
+  --accent-subtle: 174 40% 15%;
+  --ring: 172 72% 62%;
 }
 
 @theme inline {
@@ -42,6 +45,7 @@
   --color-foreground: hsl(var(--foreground));
   --color-muted: hsl(var(--muted));
   --color-accent: hsl(var(--accent));
+  --color-accent-hover: hsl(var(--accent-hover));
   --color-accent-foreground: hsl(var(--accent-foreground));
   --color-accent-subtle: hsl(var(--accent-subtle));
   --color-ring: hsl(var(--ring));
@@ -57,6 +61,7 @@
 
   html {
     color-scheme: light;
+    font-size: 16px;
   }
 
   html[data-theme="dark"] {
@@ -78,19 +83,14 @@
 }
 
 @layer utilities {
-  /* Subtle dot grid used behind auth / upload-repo for depth. */
+  /* Quiet dot grid used behind the auth card for subtle structure, not a glow. */
   .bg-grid {
     background-image: radial-gradient(
       circle at 1px 1px,
-      hsl(var(--border-strong) / 0.55) 1px,
+      hsl(var(--border-strong) / 0.45) 1px,
       transparent 0
     );
-    background-size: 22px 22px;
-  }
-
-  /* Fade the top of the chat transcript into the page background. */
-  .mask-fade-b {
-    mask-image: linear-gradient(to bottom, transparent, black 24px);
+    background-size: 24px 24px;
   }
 }
 
@@ -109,8 +109,8 @@
  * these rules restore a readable document inside .markdown-body only.
  */
 .markdown-body {
-  font-size: 14px;
-  line-height: 1.7;
+  font-size: 0.875rem;
+  line-height: 1.65;
   overflow-wrap: break-word;
 }
 
@@ -122,28 +122,24 @@
 }
 
 .markdown-body p {
-  margin: 0 0 0.9em;
+  margin: 0 0 0.85em;
 }
 
 .markdown-body h1,
 .markdown-body h2,
 .markdown-body h3,
 .markdown-body h4 {
-  margin: 1.4em 0 0.6em;
+  margin: 1.5em 0 0.5em;
   font-weight: 600;
   line-height: 1.3;
 }
-.markdown-body h1 {
-  font-size: 20px;
-}
+.markdown-body h1,
 .markdown-body h2 {
-  font-size: 17px;
+  font-size: 1.25rem;
 }
-.markdown-body h3 {
-  font-size: 15px;
-}
+.markdown-body h3,
 .markdown-body h4 {
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .markdown-body ul,
@@ -189,14 +185,13 @@
 
 .markdown-body code {
   font-family: var(--font-mono);
-  font-size: 0.9em;
 }
 
 /* Inline code gets a chip; fenced blocks keep their own pre background. */
 .markdown-body :not(pre) > code {
   background: hsl(var(--surface-subtle));
   border: 1px solid hsl(var(--border));
-  border-radius: 6px;
+  border-radius: 0.375rem;
   padding: 0.1em 0.35em;
 }
 .markdown-body pre code {
@@ -209,7 +204,7 @@
   border-collapse: collapse;
   margin: 0 0 0.9em;
   width: 100%;
-  font-size: 13px;
+  font-size: 0.75rem;
 }
 .markdown-body th,
 .markdown-body td {
@@ -224,7 +219,7 @@
 
 .markdown-body img {
   max-width: 100%;
-  border-radius: 8px;
+  border-radius: 0.5rem;
 }
 
 /*
@@ -245,7 +240,7 @@
   overscroll-behavior: contain;
   cursor: grab;
   border: 1px solid hsl(var(--border));
-  border-radius: 12px;
+  border-radius: 0.5rem;
   background: hsl(var(--surface-subtle) / 0.5);
 }
 

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 export function Logo({ size = 28 }: { size?: number }) {
   return (
     <span
-      className="inline-flex items-center justify-center rounded-[10px] bg-accent text-accent-foreground"
+      className="inline-flex items-center justify-center rounded-md bg-accent text-accent-foreground"
       style={{ width: size, height: size }}
       aria-hidden="true"
     >
@@ -26,7 +26,7 @@ export function Logo({ size = 28 }: { size?: number }) {
 export function Wordmark({ className = "" }: { className?: string }) {
   return (
     <span
-      className={`text-[15px] font-semibold tracking-[-0.01em] text-foreground ${className}`}
+      className={`text-sm font-semibold tracking-[-0.01em] text-foreground ${className}`}
     >
       Repo<span className="text-accent">Chat</span>
     </span>
@@ -35,7 +35,7 @@ export function Wordmark({ className = "" }: { className?: string }) {
 
 export function Brand({ className = "" }: { className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-2.5 ${className}`}>
+    <span className={`inline-flex items-center gap-2 ${className}`}>
       <Logo />
       <Wordmark />
     </span>
@@ -55,14 +55,9 @@ export function AuthShell({
 }) {
   return (
     <main className="relative flex min-h-full flex-1 items-center justify-center overflow-hidden px-5 py-12">
-      {/* Decorative grid + accent glow, hidden from assistive tech. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-grid opacity-[0.55]"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-[-14rem] h-[30rem] w-[52rem] -translate-x-1/2 rounded-full bg-accent/12 blur-[120px]"
+        className="pointer-events-none absolute inset-0 bg-grid opacity-40"
       />
 
       <div className="relative w-full max-w-[400px]">
@@ -70,22 +65,22 @@ export function AuthShell({
           <Brand />
         </div>
 
-        <div className="rounded-2xl border border-border-base bg-surface p-7 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_-12px_rgba(0,0,0,0.14)]">
+        <div className="rounded-md border border-border-base bg-surface p-6">
           <div className="mb-6 text-center">
-            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-accent">
+            <p className="mb-1 text-xs font-semibold uppercase tracking-[0.09em] text-muted">
               {eyebrow}
             </p>
-            <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] text-foreground">
+            <h1 className="text-xl font-semibold tracking-[-0.02em] text-foreground">
               {title}
             </h1>
-            <p className="mt-2 text-[13px] leading-relaxed text-muted">
+            <p className="mt-2 text-sm leading-relaxed text-muted">
               {subtitle}
             </p>
           </div>
           {children}
         </div>
 
-        <p className="mt-6 text-center text-[12px] leading-relaxed text-muted">
+        <p className="mt-6 text-center text-xs leading-relaxed text-muted">
           By continuing you agree to keep it respectful. No code leaves your
           workspace without your say-so.
         </p>

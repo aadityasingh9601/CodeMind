@@ -15,7 +15,7 @@ export function firstModel(provider: ProviderId): string {
 }
 
 const selectClass =
-  "h-[38px] rounded-xl border border-border-base bg-surface px-3 text-[13px] text-foreground outline-none focus:border-accent focus:ring-4 focus:ring-accent/12 disabled:opacity-60";
+  "h-9 rounded-md border border-border-base bg-surface px-2.5 text-sm text-foreground outline-none focus:border-accent focus:ring-2 focus:ring-ring/25 disabled:opacity-60";
 
 /** Provider + model dropdowns for the chat composer. Picking a provider
  *  resets the model to that provider's first model. Controlled: state lives in
@@ -38,7 +38,7 @@ export function ProviderModelSelector({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-1.5">
       <select
         value={provider}
         onChange={(e) => handleProviderChange(e.target.value)}

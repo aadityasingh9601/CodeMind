@@ -223,15 +223,15 @@ export function MermaidDiagram({ code, className = "" }: { code: string; classNa
 
   if (error) {
     return (
-      <div className="my-3 overflow-hidden rounded-xl border border-border-base bg-surface-subtle">
-        <p className="border-b border-border-base px-3 py-2 text-[11.5px] text-muted">
+      <div className="my-4 overflow-hidden rounded-md border border-border-base bg-surface-subtle">
+        <p className="border-b border-border-base px-3 py-2 text-xs text-muted">
           Could not render the diagram (Mermaid error):
         </p>
-        <p className="border-b border-border-base px-3 py-2 font-mono text-[11px] leading-relaxed text-muted">
+        <p className="border-b border-border-base px-3 py-2 font-mono text-xs leading-relaxed text-muted">
           {error}
         </p>
-        <p className="border-b border-border-base px-3 py-2 text-[11.5px] text-muted">Source:</p>
-        <pre className="scroll-slim m-0 max-h-72 overflow-auto whitespace-pre-wrap p-3 font-mono text-[12px] leading-relaxed text-muted">
+        <p className="border-b border-border-base px-3 py-2 text-xs text-muted">Source:</p>
+        <pre className="scroll-slim m-0 max-h-72 overflow-auto whitespace-pre-wrap p-3 font-mono text-xs leading-relaxed text-muted">
           <code>{code}</code>
         </pre>
       </div>
@@ -246,7 +246,7 @@ export function MermaidDiagram({ code, className = "" }: { code: string; classNa
             type="button"
             onClick={() => setScale((s) => Math.min(s + SCALE_STEP, MAX_SCALE))}
             aria-label="Zoom in"
-            className="flex h-7 w-7 items-center justify-center rounded-md border border-border-base bg-surface text-[13px] font-medium text-muted transition-[border-color,color] hover:border-border-strong hover:text-foreground"
+            className="flex h-7 w-7 items-center justify-center rounded-md border border-border-base bg-surface text-sm font-medium text-muted transition-colors hover:border-border-strong hover:text-foreground"
           >
             +
           </button>
@@ -254,14 +254,14 @@ export function MermaidDiagram({ code, className = "" }: { code: string; classNa
             type="button"
             onClick={() => setScale((s) => Math.max(s - SCALE_STEP, MIN_SCALE))}
             aria-label="Zoom out"
-            className="flex h-7 w-7 items-center justify-center rounded-md border border-border-base bg-surface text-[13px] font-medium text-muted transition-[border-color,color] hover:border-border-strong hover:text-foreground"
+            className="flex h-7 w-7 items-center justify-center rounded-md border border-border-base bg-surface text-sm font-medium text-muted transition-colors hover:border-border-strong hover:text-foreground"
           >
             −
           </button>
           <button
             type="button"
             onClick={resetZoom}
-            className="h-7 rounded-md border border-border-base bg-surface px-2 text-[12px] font-medium text-muted transition-[border-color,color] hover:border-border-strong hover:text-foreground"
+            className="h-7 rounded-md border border-border-base bg-surface px-2 text-xs font-medium text-muted transition-colors hover:border-border-strong hover:text-foreground"
           >
             Reset
           </button>
@@ -269,19 +269,19 @@ export function MermaidDiagram({ code, className = "" }: { code: string; classNa
             <button
               type="button"
               onClick={() => setScale(1)}
-              className="px-1.5 text-[11px] text-accent underline underline-offset-2"
+              className="px-1.5 text-xs text-foreground underline underline-offset-2 hover:text-accent"
             >
               {Math.round(scale * 100)}%
             </button>
           ) : null}
-          <span className="ml-auto hidden text-[11px] text-muted sm:inline">
+          <span className="ml-auto hidden text-xs text-muted sm:inline">
             Drag or arrow keys to pan
           </span>
         </div>
       ) : null}
 
       {!svg && !error ? (
-        <div className="my-0.5 h-28 animate-pulse rounded-lg border border-border-base bg-surface-subtle" />
+        <div className="my-0.5 h-28 animate-pulse rounded-md border border-border-base bg-surface-subtle" />
       ) : null}
 
       {/* Focusable, scrollable pane: mouse-drag and arrow keys pan it, and it
