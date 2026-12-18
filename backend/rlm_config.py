@@ -30,7 +30,7 @@ ai_api_key: str = os.getenv("AI_API_KEY")
 # "nvidia/nemotron-3-super-120b-a12b:free"
 # "nvidia/nemotron-3-ultra-550b-a55b:free" -> Too big, so very slow, followed the markdown format properly.
 # "apodex/apodex-1.1-mini:free" -> Slighty slow but usable, good respones. Rank 1. (prints files with code blocks)
-# "cohere/north-mini-code:free" -> Good responses, can be used.
+# "cohere/north-mini-code:free" -> Good responses, can be used, but not in Openrouter anymore.
 # "google/gemma-4-26b-a4b-it:free" -> Good but gets rate-limited very quickly.
 # "nvidia/nemotron-3-super-120b-a12b:free" -> Good, doesn't outputs in code blocks also can mess up with big code files, Rank 3-4.
 # "openrouter/free" -> Very slow & short respones.

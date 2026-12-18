@@ -24,11 +24,6 @@ export const PROVIDER_MODELS = {
     },
   ],
   openrouter: [
-    {
-      id: "cohere/north-mini-code:free",
-      name: "North Mini Code",
-      description: "Fast, free tier",
-    },
    {
       id: "inclusionai/ling-3.0-flash",
       name: "Ling 3.0 Flash",
