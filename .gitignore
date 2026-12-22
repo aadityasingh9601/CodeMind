@@ -14,3 +14,4 @@ backend/*.sql
 backend/*.json
 backend/rlm_benchmark_results
 backend/codebases
+.opencode
