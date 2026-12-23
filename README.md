@@ -2,9 +2,31 @@
 
 Chat with a GitHub repository and get answers grounded in its source files.
 
-RepoChat indexes a public GitHub repository, stores a private per-user copy of the index in Supabase, and answers questions by routing each request between a lightweight direct model call and a deeper RLM (Recursive Language Model) pass over the indexed code.
+![RepoChat demo](https://placehold.co/1200x675/f8fafc/475569?text=RepoChat+Demo+%E2%80%94+replace+with+screenshot+or+video)
 
-## What it does
+> Replace this placeholder with a screenshot, GIF, or video demo.
+
+## Table of Contents
+
+- [Demo](#demo)
+- [What It Does](#what-it-does)
+- [Architecture](#architecture)
+- [Project Structure](#project-structure)
+- [How It Works](#how-it-works)
+- [Prerequisites](#prerequisites)
+- [Setup](#setup)
+- [Usage](#usage)
+- [API](#api)
+- [Limits and Notes](#limits-and-notes)
+- [Development](#development)
+- [License](#license)
+
+## Demo
+
+<!-- Replace the image/link below with the real project screenshot or demo video. -->
+[![RepoChat demo](https://placehold.co/1200x675/f8fafc/475569?text=RepoChat+Demo+%E2%80%94+replace+with+screenshot+or+video)](https://placehold.co/1200x675/f8fafc/475569?text=RepoChat+Demo+%E2%80%94+replace+with+screenshot+or+video)
+
+## What It Does
 
 - Indexes a GitHub repository (shallow clone, parse, upload index to Supabase Storage)
 - Keeps repositories private per user; each user can keep up to 2 repositories
@@ -15,7 +37,76 @@ RepoChat indexes a public GitHub repository, stores a private per-user copy of t
   - **BYOK**: uses your own OpenAI, Anthropic, or OpenRouter key (encrypted at rest on the server)
 - Uses Google sign-in through Supabase Auth
 
-## Project structure
+## Architecture
+
+```mermaid
+flowchart TB
+    User([User])
+
+    subgraph Presentation["Presentation Layer"]
+        UI["Next.js App\n/auth · /upload-repo · /chat · /keys"]
+        Actions["Server Actions\nsession token forwarding + API calls"]
+        UI --> Actions
+    end
+
+    subgraph Interface["Interface Layer"]
+        API["FastAPI Routes\n/loadrepo · /userquery · /repos\n/messages · /keys · /usage"]
+        Auth["JWT verification\nSupabase JWKS"]
+        API --> Auth
+    end
+
+    subgraph Application["Application Layer"]
+        IndexUC["Index Repository\nvalidate → clone → parse → size check → store"]
+        QueryUC["Answer Question\ndownload index → build context → route → answer"]
+        KeyUC["Manage BYOK Keys\nvalidate → encrypt → persist / resolve"]
+        QuotaUC["Free-tier quota\nestimate → check → record usage"]
+    end
+
+    subgraph Domain["Domain / Core Services"]
+        Parser["Repo parser\ncodebase JSON index"]
+        Router["Query router\ncheap direct call or RLM"]
+        RLM["RLM runtime\nrepo-aware reasoning"]
+        Vault["Key vault\nPBKDF2 + AES-256-GCM"]
+        Rotation["Key rotation\nBYOK + server-key fallback"]
+    end
+
+    subgraph Infrastructure["Infrastructure"]
+        GitHub["GitHub\nrepo clone / metadata"]
+        Supabase["Supabase\nAuth · Postgres · Storage"]
+        LLM["LLM Providers\nOpenRouter / OpenAI / Anthropic"]
+        Temp["Temp workspace\nper-request index files"]
+    end
+
+    User --> UI
+    Actions -->|Bearer token + JSON| API
+
+    API --> IndexUC
+    API --> QueryUC
+    API --> KeyUC
+    API --> QuotaUC
+
+    IndexUC --> Parser
+    QueryUC --> Router
+    Router --> RLM
+    KeyUC --> Vault
+    QueryUC --> QuotaUC
+    QuotaUC --> Rotation
+    KeyUC --> Rotation
+
+    IndexUC --> GitHub
+    IndexUC --> Supabase
+    IndexUC --> Temp
+    QueryUC --> Supabase
+    QueryUC --> Temp
+    QueryUC --> LLM
+    Rotation --> LLM
+    KeyUC --> Supabase
+    Auth --> Supabase
+```
+
+Dependency direction: presentation calls the API, API delegates to application use cases, use cases depend on domain services, and domain services use infrastructure through concrete integrations.
+
+## Project Structure
 
 ```text
 .
@@ -23,7 +114,7 @@ RepoChat indexes a public GitHub repository, stores a private per-user copy of t
 └── frontend/   # Next.js app: sign-in, repo upload, chat, key management
 ```
 
-## How it works
+## How It Works
 
 1. `/upload-repo` sends a GitHub URL to `POST /api/loadrepo`.
 2. The backend checks whether that user already indexed the same repo/commit.
@@ -154,7 +245,7 @@ Open `http://localhost:3000`.
 | `GET` | `/api/usage` | Read free-tier token usage |
 | `GET` | `/api/health` | Liveness/config check |
 
-## Limits and notes
+## Limits and Notes
 
 - Max 2 repositories per user.
 - Parsed index size cap: 50 MB.
