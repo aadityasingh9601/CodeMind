@@ -11,3 +11,6 @@ backend/rlm_sessions
 **/__pycache__
 **/*.txt
 backend/*.json
+backend/codebases
+backend/tests
+backend/rlm_benchmark_results
