@@ -25,8 +25,8 @@ export const PROVIDER_MODELS = {
   ],
   openrouter: [
    {
-      id: "inclusionai/ling-3.0-flash",
-      name: "Ling 3.0 Flash",
+      id: "z-ai/glm-5.3:free",
+      name: "GLM 5.3",
       description: "Strong reasoning",
     },
     {
