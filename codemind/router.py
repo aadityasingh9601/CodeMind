@@ -128,14 +128,14 @@ def serialize_index(index: dict) -> str:
 
 
 def _client(ctx: RouterContext):
-    return get_client(
-        "openrouter",
-        {
-            "model_name": ctx.cfg.model,
-            "api_key": ctx.api_key,
-            "sampling_args": {"max_tokens": GAUGE_MAX_OUTPUT_TOKENS},
-        },
-    )
+    from codemind import config as _cfg
+    backend = _cfg.provider_backend(ctx.cfg.provider)
+    kwargs = {
+        "model_name": ctx.cfg.model,
+        "api_key": ctx.api_key,
+        "sampling_args": {"max_tokens": GAUGE_MAX_OUTPUT_TOKENS},
+    }
+    return get_client(backend, kwargs)
 
 
 def _snapshot_tokens(client) -> tuple[int, int]:

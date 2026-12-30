@@ -42,7 +42,7 @@ def test_sessions_picker_resumes_selected_session(isolated_env, monkeypatch):
 
     monkeypatch.setattr(tui, "choice", fake_choice)
 
-    terminal = tui.TUI(_workspace(isolated_env, "ses_one", info.repo_hash), config.Config())
+    terminal = tui.TUI(config.Config(), ws=_workspace(isolated_env, "ses_one", info.repo_hash))
     terminal.console = Console(file=buf, force_terminal=False, width=120)
     terminal._pick_session()
 
@@ -64,7 +64,7 @@ def test_rename_command_updates_current_session(isolated_env):
     db.create_session("ses_cur", repo_id, "Old name", "model", "/tmp/cur.dill")
 
     buf = StringIO()
-    terminal = tui.TUI(_workspace(isolated_env, "ses_cur", info.repo_hash), config.Config())
+    terminal = tui.TUI(config.Config(), ws=_workspace(isolated_env, "ses_cur", info.repo_hash))
     terminal.console = Console(file=buf, force_terminal=False, width=120)
     assert terminal._handle_command("/rename Clean architecture questions") is False
     assert db.get_session("ses_cur")["title"] == "Clean architecture questions"
@@ -78,7 +78,7 @@ def test_model_picker_selects_model(isolated_env, monkeypatch):
     buf = StringIO()
     ws = _workspace(isolated_env, "ses_cur", "hash")
     ws.router_ctx = SimpleNamespace(cfg=ws.cfg)
-    terminal = tui.TUI(ws, ws.cfg)
+    terminal = tui.TUI(ws.cfg, ws=ws)
     terminal.console = Console(file=buf, force_terminal=False, width=120)
 
     assert terminal._handle_command("/model") is False
@@ -91,7 +91,7 @@ def test_model_picker_esc_cancel(isolated_env, monkeypatch):
     buf = StringIO()
     ws = _workspace(isolated_env, "ses_cur", "hash")
     ws.router_ctx = SimpleNamespace(cfg=ws.cfg)
-    terminal = tui.TUI(ws, ws.cfg)
+    terminal = tui.TUI(ws.cfg, ws=ws)
     terminal.console = Console(file=buf, force_terminal=False, width=120)
 
     assert terminal._handle_command("/model") is False

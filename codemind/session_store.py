@@ -52,8 +52,7 @@ def bootstrap(
 ) -> Workspace:
     if not api_key:
         raise RuntimeError(
-            "No API key found. Set OPENROUTER_API_KEY (or AI_API_KEY), "
-            "or run `codemind config set-key`."
+            "No API key configured. Start codemind and use /connect to set a provider, model, and API key."
         )
     paths.ensure_dirs()
     db.init_db(db_path)

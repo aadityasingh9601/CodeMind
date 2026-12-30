@@ -90,23 +90,26 @@ def _config_command(action: str, args: list[str]) -> int:
     if action == "show":
         console.print(f"config: {paths.config_file()}")
         console.print(f"data:   {paths.data_dir()}")
-        console.print(f"key:    {config.key_source()}")
+        console.print(f"provider: {cfg.provider}")
+        console.print(f"key:    {config.key_source(cfg.provider)}")
         console.print(cfg)
         return 0
     if action == "set-key":
         if not args:
-            console.print("[red]Usage: codemind config set-key <api-key>[/red]")
+            console.print("[red]Usage: codemind config set-key <api-key> [provider][/red]")
             return 1
+        provider = args[1] if len(args) > 1 else cfg.provider
         try:
-            config.store_api_key(args[0])
+            where = config.store_api_key(args[0], provider)
         except Exception as e:
-            console.print(f"[red]Could not store key in OS keyring: {config.redact(str(e), args[0])}[/red]")
+            console.print(f"[red]Could not store key: {config.redact(str(e), args[0])}[/red]")
             return 1
-        console.print(f"[green]API key stored in OS keyring ({config.KEYRING_SERVICE}/{config.KEYRING_USER}).[/green]")
+        console.print(f"[green]API key stored ({where}).[/green]")
         return 0
     if action == "delete-key":
-        config.delete_api_key()
-        console.print("[green]API key removed from OS keyring.[/green]")
+        provider = args[0] if args else cfg.provider
+        config.delete_api_key(provider)
+        console.print(f"[green]API key removed for {provider}.[/green]")
         return 0
     if action == "set":
         if len(args) != 2:
@@ -212,37 +215,56 @@ def main(argv: list[str] | None = None) -> int:
     paths.ensure_dirs()
 
     cfg = config.load_config()
-    api_key = config.resolve_api_key()
+    api_key = config.resolve_api_key(cfg.provider)
     if not api_key:
-        console.print("[red]No API key found.[/red] Set OPENROUTER_API_KEY or run `codemind config set-key`.")
-        return 1
+        found = config.resolve_any_api_key()
+        if found:
+            cfg.provider, api_key = found
+            config.save_config(cfg)
     try:
         root = repo_mod.resolve_repo_root(args.repo)
-        ws = session_store.bootstrap(
-            root, cfg, api_key,
-            force_reindex=args.reindex,
-            session_id=args.resume,
-        )
-    except Exception as e:
-        console.print(f"[red]{config.redact(str(e), api_key)}[/red]")
-        return 1
-
-    try:
         if args.question:
-            with console.status("[cyan]Thinking...[/cyan]", spinner="dots"):
-                result = session_store.ask(ws, args.question)
-            console.print(Markdown(result.answer or f"[Error] {result.error}"))
-            console.print(
-                f"[dim]tier={result.tier} | in={result.input_tokens} out={result.output_tokens} "
-                f"| iter={result.rlm_iterations} | {result.elapsed_seconds:.1f}s[/dim]"
+            if not api_key:
+                console.print("[red]No API key found.[/red] Run `codemind` and use /connect, or set a provider env var (see `codemind config show`).")
+                return 1
+            ws = session_store.bootstrap(
+                root, cfg, api_key,
+                force_reindex=args.reindex,
+                session_id=args.resume,
             )
-            return 0
-        tui.TUI(ws, cfg).run()
+            try:
+                with console.status("[cyan]Thinking...[/cyan]", spinner="dots"):
+                    result = session_store.ask(ws, args.question)
+                console.print(Markdown(result.answer or f"[Error] {result.error}"))
+                console.print(
+                    f"[dim]tier={result.tier} | in={result.input_tokens} out={result.output_tokens} "
+                    f"| iter={result.rlm_iterations} | {result.elapsed_seconds:.1f}s[/dim]"
+                )
+                return 0
+            finally:
+                session_store.close(ws)
+
+        ws = None
+        if api_key:
+            try:
+                ws = session_store.bootstrap(
+                    root, cfg, api_key,
+                    force_reindex=args.reindex,
+                    session_id=args.resume,
+                )
+            except Exception as e:
+                console.print(f"[yellow]Could not start session: {config.redact(str(e), api_key)}[/yellow]")
+                console.print("[dim]Use /connect to configure a provider, model, and API key.[/dim]")
+        else:
+            console.print("[yellow]No API key configured.[/yellow] Type [bold]/connect[/bold] to select a provider, model, and enter your API key.")
+
+        tui.TUI(cfg, root=root, ws=ws).run()
         return 0
     except (KeyboardInterrupt, EOFError):
         return 0
-    finally:
-        session_store.close(ws)
+    except Exception as e:
+        console.print(f"[red]{config.redact(str(e), api_key)}[/red]")
+        return 1
 
 
 if __name__ == "__main__":

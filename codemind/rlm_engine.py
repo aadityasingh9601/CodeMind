@@ -66,8 +66,9 @@ def create_rlm(
     api_key: str,
     ignore_patterns: list[tuple[str, bool, bool]] | None = None,
 ) -> RLM:
+    backend = config.provider_backend(cfg.provider)
     return RLM(
-        backend="openrouter",
+        backend=backend,
         backend_kwargs={"model_name": cfg.model, "api_key": api_key},
         environment="local",
         environment_kwargs={"setup_code": build_setup_code(repo_root, ignore_patterns)},

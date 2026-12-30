@@ -26,7 +26,7 @@ from rich.text import Text
 from codemind import config, db, paths, session_store
 
 COMMANDS = [
-    "/help", "/new", "/sessions", "/resume", "/rename", "/model",
+    "/help", "/connect", "/new", "/sessions", "/resume", "/rename", "/model",
     "/index", "/usage", "/config", "/quit", "/exit",
 ]
 
@@ -127,9 +127,10 @@ def choice(
 
 
 class TUI:
-    def __init__(self, ws: session_store.Workspace, cfg: config.Config, db_path: Path | None = None):
-        self.ws = ws
+    def __init__(self, cfg: config.Config, root: str | None = None, ws: session_store.Workspace | None = None, db_path: Path | None = None):
         self.cfg = cfg
+        self.root = root or (ws.repo.root if ws else str(Path.cwd()))
+        self.ws = ws
         self.db_path = db_path
         self.console = Console()
         self.history_file = paths.state_dir() / "prompt_history"
@@ -142,22 +143,31 @@ class TUI:
         )
 
     def _session_title(self) -> str:
+        if not self.ws:
+            return "(no session)"
         row = db.get_session(self.ws.session_id, db_path=self.db_path)
         return row["title"] if row else self.ws.session_id
 
     def header(self) -> None:
-        info = self.ws.repo
-        head = (info.head_sha or "no git")[:8]
-        title = self._session_title()
-        self.console.print(
-            Panel(
+        provider = config.provider_spec(self.cfg.provider)["name"]
+        key = config.key_source(self.cfg.provider)
+        if self.ws:
+            info = self.ws.repo
+            head = (info.head_sha or "no git")[:8]
+            title = self._session_title()
+            body = (
                 f"[bold cyan]{info.name}[/bold cyan]  [dim]{info.root}[/dim]\n"
                 f"head: [green]{head}[/green] | files: {len(self.ws.index['file_tree'])} | "
-                f"session: [yellow]{title}[/yellow] [dim]({self.ws.session_id})[/dim] | model: {self.cfg.model}",
-                title="codemind",
-                border_style="cyan",
+                f"session: [yellow]{title}[/yellow] [dim]({self.ws.session_id})[/dim]\n"
+                f"provider: [magenta]{provider}[/magenta] | model: {self.cfg.model} | key: {key}"
             )
-        )
+        else:
+            body = (
+                f"[bold cyan]{Path(self.root).name}[/bold cyan]  [dim]{self.root}[/dim]\n"
+                f"provider: [magenta]{provider}[/magenta] | model: {self.cfg.model} | key: {key}\n"
+                "[yellow]No active session.[/yellow] Type /connect to set provider/model/API key."
+            )
+        self.console.print(Panel(body, title="codemind", border_style="cyan"))
         self.console.print("[dim]Type /help for commands. Use Tab to complete command names.[/dim]")
 
     def _render_history(self, limit: int = 200) -> None:
@@ -216,10 +226,12 @@ class TUI:
         self.cfg.model = model.strip()
         config.save_config(self.cfg)
         self.console.print(f"[green]Model set to {self.cfg.model}[/green] (takes effect on next query/restart)")
-        self.ws.router_ctx.cfg = self.cfg
+        if self.ws and self.ws.router_ctx:
+            self.ws.router_ctx.cfg = self.cfg
 
     def _pick_model(self) -> None:
-        models = list(config.MODEL_CHOICES)
+        spec = config.provider_spec(self.cfg.provider)
+        models = list(spec.get("models", []))
         if self.cfg.model not in models:
             models.insert(0, self.cfg.model)
         options = []
@@ -230,7 +242,7 @@ class TUI:
         options.append((CANCEL, "Cancel"))
         try:
             selected = choice(
-                message="Select a model:",
+                message=f"Select a model ({spec['name']}):",
                 options=options,
                 default=self.cfg.model,
                 bottom_toolbar="Up/Down or click to select  •  Enter to confirm  •  Esc to cancel",
@@ -251,6 +263,131 @@ class TUI:
                 self._update_model(custom)
             return
         self._update_model(selected)
+
+    def _prompt_secret(self, prompt_text: str) -> str | None:
+        # Avoid adding secrets to prompt history.
+        session: PromptSession = PromptSession()
+        try:
+            value = session.prompt(prompt_text, is_password=True)
+        except (KeyboardInterrupt, EOFError):
+            return None
+        value = value.strip()
+        return value or None
+
+    def _ensure_workspace(self, force_reindex: bool = False) -> bool:
+        api_key = config.resolve_api_key(self.cfg.provider)
+        if not api_key:
+            self.console.print(
+                f"[red]No API key found for {config.provider_spec(self.cfg.provider)['name']}.[/red] "
+                "Use /connect to set a provider, model, and API key."
+            )
+            return False
+        try:
+            if self.ws is None:
+                self.ws = session_store.bootstrap(
+                    self.root, self.cfg, api_key,
+                    force_reindex=force_reindex, db_path=self.db_path,
+                )
+            elif force_reindex:
+                session_store.close(self.ws)
+                self.ws = session_store.bootstrap(
+                    self.ws.repo.root, self.cfg, api_key,
+                    force_reindex=True, session_id=self.ws.session_id, db_path=self.db_path,
+                )
+            return True
+        except Exception as e:
+            self.console.print(f"[red]{config.redact(str(e), api_key)}[/red]")
+            return False
+
+    def _connect_flow(self) -> None:
+        provider_options = []
+        for pid, spec in config.PROVIDERS.items():
+            label = spec["name"]
+            if pid == self.cfg.provider:
+                label += "  [current]"
+            provider_options.append((pid, label))
+        provider_options.append((CANCEL, "Cancel"))
+        try:
+            provider = choice(
+                message="Select a provider:",
+                options=provider_options,
+                default=self.cfg.provider,
+                bottom_toolbar="Up/Down or click to select  •  Enter to confirm  •  Esc to cancel",
+            )
+        except (KeyboardInterrupt, EOFError):
+            self.console.print("[dim]Cancelled.[/dim]")
+            return
+        if not provider or provider == CANCEL:
+            self.console.print("[dim]Cancelled.[/dim]")
+            return
+
+        spec = config.provider_spec(provider)
+        models = list(spec["models"])
+        default_model = self.cfg.model if self.cfg.provider == provider and self.cfg.model in models else spec["default_model"]
+        model_options = [(m, f"{m}  [default]" if m == spec["default_model"] else m) for m in models]
+        model_options.append((CUSTOM_MODEL, "Enter a custom model name..."))
+        model_options.append((CANCEL, "Cancel"))
+        try:
+            model = choice(
+                message=f"Select a model ({spec['name']}):",
+                options=model_options,
+                default=default_model,
+                bottom_toolbar="Up/Down or click to select  •  Enter to confirm  •  Esc to cancel",
+            )
+        except (KeyboardInterrupt, EOFError):
+            self.console.print("[dim]Cancelled.[/dim]")
+            return
+        if not model or model == CANCEL:
+            self.console.print("[dim]Cancelled.[/dim]")
+            return
+        if model == CUSTOM_MODEL:
+            try:
+                model = self.prompt.prompt("Model ID: ").strip()
+            except (KeyboardInterrupt, EOFError):
+                self.console.print("[dim]Cancelled.[/dim]")
+                return
+            if not model:
+                self.console.print("[dim]Cancelled.[/dim]")
+                return
+
+        existing = config.resolve_api_key(provider)
+        self.console.print(f"[bold]{spec['name']} API key[/bold]")
+        self.console.print(f"Get a key: [link={spec['key_url']}]{spec['key_url']}[/link]")
+        if existing:
+            self.console.print("[dim]A key is already configured (env/keyring/local). Press Enter to keep it, or paste a new key to replace it.[/dim]")
+        api_key = self._prompt_secret(f"{spec['name']} API key: ")
+        if api_key is None and existing:
+            api_key = existing
+        elif api_key is None:
+            self.console.print("[dim]Cancelled.[/dim]")
+            return
+        else:
+            try:
+                where = config.store_api_key(api_key, provider)
+            except Exception as e:
+                self.console.print(f"[red]Could not store key: {config.redact(str(e), api_key)}[/red]")
+                return
+            self.console.print(f"[green]API key stored ({where}).[/green]")
+
+        old_provider = self.cfg.provider
+        old_model = self.cfg.model
+        self.cfg.provider = provider
+        self.cfg.model = model
+        config.save_config(self.cfg)
+        if self.ws and self.ws.router_ctx:
+            self.ws.router_ctx.cfg = self.cfg
+            self.ws.router_ctx.api_key = api_key
+        self.console.print(f"[green]Connected:[/green] {spec['name']} / {model}")
+
+        # Recreate workspace when provider/model changes or no workspace exists.
+        needs_new = self.ws is None or old_provider != provider or old_model != model
+        if needs_new:
+            if self.ws:
+                session_store.close(self.ws)
+                self.ws = None
+            if not self._ensure_workspace():
+                return
+            self.console.print(f"[green]Session ready:[/green] {self._session_title()} [dim]({self.ws.session_id})[/dim]")
 
     def _switch_session(self, session_id: str) -> None:
         session_store.close(self.ws)
@@ -304,6 +441,7 @@ class TUI:
             self.console.print(
                 "[bold]Commands[/bold]\n"
                 "/help                  show this help\n"
+                "/connect               connect provider, pick model, and set API key\n"
                 "/new                   start a new session in this repo\n"
                 "/sessions              pick and resume a session (arrow keys + Enter)\n"
                 "/resume <id>           resume a session by id\n"
@@ -315,35 +453,59 @@ class TUI:
                 "/config                show config\n"
                 "/quit                  exit"
             )
+        elif cmd == "/connect":
+            self._connect_flow()
         elif cmd == "/new":
+            if not self._ensure_workspace():
+                return False
             session_store.close(self.ws)
-            self.ws = session_store.bootstrap(self.ws.repo.root, self.cfg, self.ws.api_key, db_path=self.db_path)
+            self.ws = session_store.bootstrap(
+                self.ws.repo.root, self.cfg, config.resolve_api_key(self.cfg.provider),
+                db_path=self.db_path,
+            )
             self.console.print(f"[green]New session:[/green] {self._session_title()} [dim]({self.ws.session_id})[/dim]")
         elif cmd == "/sessions":
-            self._pick_session()
+            if not self.ws:
+                self.console.print("[dim]No active session. Use /connect then /new (or ask a question).[/dim]")
+            else:
+                self._pick_session()
         elif cmd == "/resume":
-            if not arg:
+            if not self.ws and not arg:
+                self.console.print("[dim]No active session. Use /resume <id> or /connect first.[/dim]")
+            elif not arg:
                 self._pick_session()
             else:
                 try:
-                    self._switch_session(arg)
+                    if self.ws:
+                        session_store.close(self.ws)
+                    api_key = config.resolve_api_key(self.cfg.provider)
+                    if not api_key:
+                        self.console.print("[red]No API key configured. Use /connect first.[/red]")
+                        return False
+                    self.ws = session_store.bootstrap(
+                        self.root, self.cfg, api_key, session_id=arg, db_path=self.db_path,
+                    )
+                    self.console.print(f"[green]Resumed:[/green] {self._session_title()} [dim]({self.ws.session_id})[/dim]")
+                    self._render_history()
                 except (LookupError, ValueError, FileNotFoundError) as e:
-                    self.console.print(f"[red]{config.redact(str(e), self.ws.api_key)}[/red]")
+                    self.console.print(f"[red]{config.redact(str(e))}[/red]")
         elif cmd == "/rename":
-            if not arg:
+            if not self.ws:
+                self.console.print("[dim]No active session to rename.[/dim]")
+            elif not arg:
                 self.console.print("[red]Usage: /rename <new session name>[/red]")
             else:
                 db.rename_session(self.ws.session_id, arg, db_path=self.db_path)
                 self.console.print(f"[green]Renamed session to:[/green] {arg}")
         elif cmd == "/index":
-            session_store.close(self.ws)
-            self.ws = session_store.bootstrap(
-                self.ws.repo.root, self.cfg, self.ws.api_key,
-                force_reindex=True, session_id=self.ws.session_id, db_path=self.db_path,
-            )
+            if not self._ensure_workspace(force_reindex=True):
+                return False
             self.console.print(f"[green]Reindexed: {len(self.ws.index['file_tree'])} files[/green]")
         elif cmd == "/usage":
-            self._usage_table()
+            if not self.ws:
+                self.console.print("[dim]No active session.[/dim]")
+            else:
+                self._usage_table()
         elif cmd == "/model":
             if arg:
                 self._update_model(arg)
@@ -370,11 +532,13 @@ class TUI:
                 if self._handle_command(line):
                     break
                 continue
+            if not self.ws and not self._ensure_workspace():
+                continue
             with self.console.status("[cyan]Thinking...[/cyan]", spinner="dots"):
                 try:
                     result = session_store.ask(self.ws, line, db_path=self.db_path)
                 except Exception as exc:
-                    self.console.print(f"[red]Error:[/red] {config.redact(str(exc), self.ws.api_key)}")
+                    self.console.print(f"[red]Error:[/red] {config.redact(str(exc), self.ws.api_key if self.ws else None)}")
                     continue
             answer = result.answer or f"[Error] {result.error}"
             self.console.print(Markdown(answer))
