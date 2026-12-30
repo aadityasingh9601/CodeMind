@@ -27,6 +27,17 @@ def new_session_id() -> str:
     return "ses_" + uuid.uuid4().hex[:12]
 
 
+def default_session_title(repo_name: str) -> str:
+    return f"{repo_name} — {db.now_iso()[:16]}"
+
+
+def title_from_question(question: str, max_len: int = 60) -> str:
+    text = " ".join(question.split())
+    if len(text) > max_len:
+        text = text[:max_len].rstrip() + "..."
+    return text or "Untitled session"
+
+
 def _state_path(session_id: str) -> Path:
     return paths.sessions_dir() / session_id / "env.dill"
 
@@ -71,7 +82,7 @@ def bootstrap(
         session_id = new_session_id()
         state_path = _state_path(session_id)
         rlm_engine.init_session_state(rlm, index, str(state_path))
-        title = f"{info.name} — {db.now_iso()[:16]}"
+        title = default_session_title(info.name)
         db.create_session(
             session_id=session_id,
             repo_id="repo_" + info.repo_hash,
@@ -110,6 +121,10 @@ def ask(ws: Workspace, question: str, db_path: Path | None = None) -> router.Rou
     result = router.route_and_answer(ws.router_ctx, question)
     answer_text = result.answer if result.answer is not None else f"[Error] {result.error or 'no answer'}"
 
+    if not db.list_messages(ws.session_id, db_path=db_path):
+        row = db.get_session(ws.session_id, db_path=db_path)
+        if row and row["title"].startswith(f"{ws.repo.name} — "):
+            db.rename_session(ws.session_id, title_from_question(question), db_path=db_path)
     db.add_message(ws.session_id, "user", question, db_path=db_path)
     db.add_message(ws.session_id, "assistant", answer_text, db_path=db_path)
     db.add_usage(

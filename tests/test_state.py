@@ -72,3 +72,13 @@ def test_db_sessions_messages_and_usage(isolated_env):
     assert rows[0]["id"] == sid
     assert rows[0]["message_count"] == 2
     assert rows[0]["total_tokens"] == 134
+
+
+def test_rename_session(isolated_env):
+    db.init_db()
+    repo_mod.ensure_index(str(isolated_env))
+    repo_id = "repo_" + repo_mod.repo_hash(str(isolated_env))
+    sid = "ses_rename"
+    db.create_session(sid, repo_id, "Old name", "model", "/tmp/state.dill")
+    db.rename_session(sid, "  New name  ")
+    assert db.get_session(sid)["title"] == "New name"

@@ -139,10 +139,13 @@ def _sessions_command() -> int:
     db.init_db()
     rows = db.list_sessions(repo_hash=_repo_hash_from_cwd())
     table = Table(title="Sessions")
-    for col in ("ID", "Repo", "Updated", "Msgs", "Tokens"):
+    for col in ("Name", "ID", "Repo", "Updated", "Msgs", "Tokens"):
         table.add_column(col)
     for r in rows:
-        table.add_row(r["id"], r["repo_name"], r["updated_at"], str(r["message_count"]), str(r["total_tokens"]))
+        table.add_row(
+            r["title"], r["id"], r["repo_name"], r["updated_at"],
+            str(r["message_count"]), str(r["total_tokens"]),
+        )
     console.print(table)
     return 0
 

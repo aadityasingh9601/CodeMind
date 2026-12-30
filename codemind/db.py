@@ -173,6 +173,17 @@ def touch_session(session_id: str, db_path: Path | None = None) -> None:
         )
 
 
+def rename_session(session_id: str, title: str, db_path: Path | None = None) -> None:
+    title = title.strip()
+    if not title:
+        raise ValueError("Session name must not be empty")
+    with connect(db_path) as conn:
+        conn.execute(
+            "UPDATE sessions SET title = ?, updated_at = ? WHERE id = ?",
+            (title, now_iso(), session_id),
+        )
+
+
 def update_session_dill(session_id: str, dill_path: str, db_path: Path | None = None) -> None:
     with connect(db_path) as conn:
         conn.execute(

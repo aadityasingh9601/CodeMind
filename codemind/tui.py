@@ -2,22 +2,23 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 from prompt_toolkit import PromptSession
 from prompt_toolkit.auto_suggest import AutoSuggestFromHistory
 from prompt_toolkit.completion import WordCompleter
 from prompt_toolkit.history import FileHistory
+from prompt_toolkit.shortcuts import choice
 from rich.console import Console
 from rich.markdown import Markdown
 from rich.panel import Panel
 from rich.table import Table
+from rich.text import Text
 
 from codemind import config, db, paths, session_store
 
 COMMANDS = [
-    "/help", "/new", "/sessions", "/resume", "/index",
+    "/help", "/new", "/sessions", "/resume", "/rename", "/index",
     "/usage", "/model", "/config", "/quit", "/exit",
 ]
 
@@ -37,39 +38,48 @@ class TUI:
             complete_while_typing=True,
         )
 
+    def _session_title(self) -> str:
+        row = db.get_session(self.ws.session_id, db_path=self.db_path)
+        return (row["title"] if row else self.ws.session_id)
+
     def header(self) -> None:
         info = self.ws.repo
         head = (info.head_sha or "no git")[:8]
+        title = self._session_title()
         self.console.print(
             Panel(
                 f"[bold cyan]{info.name}[/bold cyan]  [dim]{info.root}[/dim]\n"
                 f"head: [green]{head}[/green] | files: {len(self.ws.index['file_tree'])} | "
-                f"session: [yellow]{self.ws.session_id}[/yellow] | model: {self.cfg.model}",
+                f"session: [yellow]{title}[/yellow] [dim]({self.ws.session_id})[/dim] | model: {self.cfg.model}",
                 title="codemind",
                 border_style="cyan",
             )
         )
-        self.console.print("[dim]Type /help for commands. Ask a question about this repository.[/dim]")
+        self.console.print("[dim]Type /help for commands. Use Tab to complete command names.[/dim]")
 
-    def _sessions_table(self) -> None:
-        rows = db.list_sessions(self.ws.repo.repo_hash, db_path=self.db_path)
-        table = Table(title="Sessions", show_lines=False)
-        table.add_column("ID")
-        table.add_column("Repo")
-        table.add_column("Updated")
-        table.add_column("Msgs", justify="right")
-        table.add_column("Tokens", justify="right")
-        for r in rows:
-            table.add_row(
-                r["id"], r["repo_name"], r["updated_at"],
-                str(r["message_count"]), str(r["total_tokens"]),
-            )
-        self.console.print(table)
+    def _render_history(self, limit: int = 200) -> None:
+        messages = db.list_messages(self.ws.session_id, db_path=self.db_path)
+        if not messages:
+            self.console.print("[dim]No previous messages in this session.[/dim]")
+            return
+        self.console.print(Panel(f"Resumed conversation ({len(messages)} messages)", border_style="blue"))
+        shown = messages[-limit:]
+        if len(messages) > len(shown):
+            self.console.print(f"[dim]... showing last {len(shown)} of {len(messages)} messages ...[/dim]")
+        for msg in shown:
+            role = msg["role"]
+            if role == "user":
+                self.console.print(Text("you:", style="bold green"))
+                self.console.print(msg["content"])
+            else:
+                self.console.print(Text("codemind:", style="bold cyan"))
+                self.console.print(Markdown(msg["content"]))
+            self.console.print()
 
     def _usage_table(self) -> None:
         rows = db.list_usage(self.ws.session_id, db_path=self.db_path)
         totals = db.usage_totals(self.ws.session_id, db_path=self.db_path)
-        table = Table(title=f"Usage — {self.ws.session_id}")
+        table = Table(title=f"Usage — {self._session_title()} ({self.ws.session_id})")
         table.add_column("#", justify="right")
         table.add_column("Tier")
         table.add_column("In", justify="right")
@@ -105,21 +115,63 @@ class TUI:
         self.console.print(f"[green]Model set to {self.cfg.model}[/green] (takes effect on next query/restart)")
         self.ws.router_ctx.cfg = self.cfg
 
-    def _handle_command(self, line: str) -> tuple[bool, session_store.Workspace | None]:
-        """Return (should_exit, replacement_workspace)."""
+    def _switch_session(self, session_id: str) -> None:
+        session_store.close(self.ws)
+        self.ws = session_store.bootstrap(
+            self.ws.repo.root, self.cfg, self.ws.api_key,
+            session_id=session_id, db_path=self.db_path,
+        )
+        self.console.print(f"[green]Resumed:[/green] {self._session_title()} [dim]({self.ws.session_id})[/dim]")
+        self._render_history()
+
+    def _pick_session(self) -> None:
+        rows = db.list_sessions(self.ws.repo.repo_hash, db_path=self.db_path)
+        if not rows:
+            self.console.print("[dim]No sessions for this repo yet.[/dim]")
+            return
+        options = []
+        for r in rows:
+            label = (
+                f"{r['title']}  [{r['updated_at']}]  "
+                f"msgs={r['message_count']} tokens={r['total_tokens']}  ({r['id']})"
+            )
+            if r["id"] == self.ws.session_id:
+                label += "  [current]"
+            options.append((r["id"], label))
+        options.append(("__cancel__", "Cancel"))
+        try:
+            selected = choice(
+                message="Select a session to resume:",
+                options=options,
+                default=self.ws.session_id,
+                mouse_support=True,
+                bottom_toolbar="Up/Down or click to select  •  Enter to resume  •  Esc to cancel",
+            )
+        except (KeyboardInterrupt, EOFError):
+            self.console.print("[dim]Cancelled.[/dim]")
+            return
+        if not selected or selected == "__cancel__" or selected == self.ws.session_id:
+            return
+        try:
+            self._switch_session(selected)
+        except (LookupError, ValueError, FileNotFoundError) as e:
+            self.console.print(f"[red]{config.redact(str(e), self.ws.api_key)}[/red]")
+
+    def _handle_command(self, line: str) -> bool:
         parts = line.split(maxsplit=1)
         cmd = parts[0].lower()
         arg = parts[1].strip() if len(parts) > 1 else ""
 
         if cmd in ("/quit", "/exit"):
-            return True, None
+            return True
         if cmd == "/help":
             self.console.print(
                 "[bold]Commands[/bold]\n"
                 "/help                  show this help\n"
                 "/new                   start a new session in this repo\n"
-                "/sessions              list local sessions\n"
-                "/resume <id>           resume a session\n"
+                "/sessions              pick and resume a session (arrow keys + Enter)\n"
+                "/resume <id>           resume a session by id\n"
+                "/rename <name>         rename the current session\n"
                 "/index                 rebuild codebase_lightweight.json\n"
                 "/usage                 per-query and session token usage\n"
                 "/model <name>          set the OpenRouter model\n"
@@ -128,34 +180,31 @@ class TUI:
             )
         elif cmd == "/new":
             session_store.close(self.ws)
-            self.ws = session_store.bootstrap(
-                self.ws.repo.root, self.cfg, self.ws.api_key, db_path=self.db_path
-            )
-            self.console.print(f"[green]New session: {self.ws.session_id}[/green]")
+            self.ws = session_store.bootstrap(self.ws.repo.root, self.cfg, self.ws.api_key, db_path=self.db_path)
+            self.console.print(f"[green]New session:[/green] {self._session_title()} [dim]({self.ws.session_id})[/dim]")
         elif cmd == "/sessions":
-            self._sessions_table()
+            self._pick_session()
         elif cmd == "/resume":
             if not arg:
-                self.console.print("[red]Usage: /resume <session_id>[/red]")
+                self._pick_session()
             else:
                 try:
-                    session_store.close(self.ws)
-                    self.ws = session_store.bootstrap(
-                        self.ws.repo.root, self.cfg, self.ws.api_key,
-                        session_id=arg, db_path=self.db_path,
-                    )
-                    self.console.print(f"[green]Resumed session: {self.ws.session_id}[/green]")
+                    self._switch_session(arg)
                 except (LookupError, ValueError, FileNotFoundError) as e:
                     self.console.print(f"[red]{config.redact(str(e), self.ws.api_key)}[/red]")
+        elif cmd == "/rename":
+            if not arg:
+                self.console.print("[red]Usage: /rename <new session name>[/red]")
+            else:
+                db.rename_session(self.ws.session_id, arg, db_path=self.db_path)
+                self.console.print(f"[green]Renamed session to:[/green] {arg}")
         elif cmd == "/index":
             session_store.close(self.ws)
             self.ws = session_store.bootstrap(
                 self.ws.repo.root, self.cfg, self.ws.api_key,
                 force_reindex=True, session_id=self.ws.session_id, db_path=self.db_path,
             )
-            self.console.print(
-                f"[green]Reindexed: {len(self.ws.index['file_tree'])} files[/green]"
-            )
+            self.console.print(f"[green]Reindexed: {len(self.ws.index['file_tree'])} files[/green]")
         elif cmd == "/usage":
             self._usage_table()
         elif cmd == "/model":
@@ -167,7 +216,7 @@ class TUI:
             self._show_config()
         else:
             self.console.print(f"[red]Unknown command: {cmd} (try /help)[/red]")
-        return False, self.ws
+        return False
 
     def run(self) -> None:
         self.header()
@@ -181,8 +230,7 @@ class TUI:
             if not line:
                 continue
             if line.startswith("/"):
-                exit_now, self.ws = self._handle_command(line)
-                if exit_now:
+                if self._handle_command(line):
                     break
                 continue
             with self.console.status("[cyan]Thinking...[/cyan]", spinner="dots"):
