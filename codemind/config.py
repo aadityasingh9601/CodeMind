@@ -19,6 +19,19 @@ KEYRING_SERVICE = "codemind"
 KEYRING_USER = "openrouter"
 DEFAULT_MODEL = "particle-ai/particle-1:free"
 
+MODEL_CHOICES: list[str] = [
+    "particle-ai/particle-1:free",
+    "inclusionai/ling-3.0-flash-fin:free",
+    "qwen/qwen3-coder:free",
+    "deepseek/deepseek-chat-v3-0324:free",
+    "deepseek/deepseek-r1:free",
+    "google/gemini-2.5-flash:free",
+    "meta-llama/llama-3.3-70b-instruct:free",
+    "mistralai/mistral-small-3.1-24b-instruct:free",
+    "openai/gpt-4.1-mini",
+    "anthropic/claude-sonnet-4",
+]
+
 
 @dataclass
 class Config:

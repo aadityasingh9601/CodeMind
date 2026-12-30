@@ -1,6 +1,8 @@
 from io import StringIO
 from types import SimpleNamespace
 
+from prompt_toolkit.input import create_pipe_input
+from prompt_toolkit.output import DummyOutput
 from rich.console import Console
 
 from codemind import config, db, repo as repo_mod, session_store, tui
@@ -67,3 +69,43 @@ def test_rename_command_updates_current_session(isolated_env):
     assert terminal._handle_command("/rename Clean architecture questions") is False
     assert db.get_session("ses_cur")["title"] == "Clean architecture questions"
     assert "Clean architecture questions" in buf.getvalue()
+
+
+def test_model_picker_selects_model(isolated_env, monkeypatch):
+    saved = {}
+    monkeypatch.setattr(config, "save_config", lambda cfg: saved.setdefault("cfg", cfg))
+    monkeypatch.setattr(tui, "choice", lambda **kw: "qwen/qwen3-coder:free")
+    buf = StringIO()
+    ws = _workspace(isolated_env, "ses_cur", "hash")
+    ws.router_ctx = SimpleNamespace(cfg=ws.cfg)
+    terminal = tui.TUI(ws, ws.cfg)
+    terminal.console = Console(file=buf, force_terminal=False, width=120)
+
+    assert terminal._handle_command("/model") is False
+    assert ws.cfg.model == "qwen/qwen3-coder:free"
+    assert saved["cfg"].model == "qwen/qwen3-coder:free"
+
+
+def test_model_picker_esc_cancel(isolated_env, monkeypatch):
+    monkeypatch.setattr(tui, "choice", lambda **kw: None)
+    buf = StringIO()
+    ws = _workspace(isolated_env, "ses_cur", "hash")
+    ws.router_ctx = SimpleNamespace(cfg=ws.cfg)
+    terminal = tui.TUI(ws, ws.cfg)
+    terminal.console = Console(file=buf, force_terminal=False, width=120)
+
+    assert terminal._handle_command("/model") is False
+    assert ws.cfg.model == config.DEFAULT_MODEL
+    assert "Cancelled." in buf.getvalue()
+
+
+def test_choice_esc_and_arrow_selection():
+    with create_pipe_input() as pi:
+        pi.send_text("\x1b")
+        assert tui.choice("Pick:", [("a", "Alpha"), ("b", "Beta")], default="a",
+                          input=pi, output=DummyOutput()) is None
+
+    with create_pipe_input() as pi:
+        pi.send_text("\x1b[B\r")
+        assert tui.choice("Pick:", [("a", "Alpha"), ("b", "Beta")], default="a",
+                          input=pi, output=DummyOutput()) == "b"
