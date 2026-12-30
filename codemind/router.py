@@ -1,16 +1,24 @@
-import json
+"""Query router: META / DIRECT / RLM tiers for local-repository Q&A.
+
+META: answered from codebase_lightweight.json alone (no file reads).
+DIRECT: gauge LLM reads only needed files on demand via guarded local readers.
+RLM: escalates to the recursive REPL engine for broad / multi-step questions.
+"""
+
+from __future__ import annotations
+
 import os
 import re
 import time
 from dataclasses import dataclass, field
-from functools import lru_cache
 from typing import Optional
 
 from rlm import RLM
 from rlm.clients import get_client
-from rlm_config import FULL_JSON_PATH, LIGHTWEIGHT_JSON_PATH, ai_api_key
 
-DEFAULT_MODEL = "inclusionai/ling-3.0-flash-fin:free"
+from codemind import indexer
+from codemind import rlm_engine
+from codemind.config import Config
 
 GAUGE_MAX_OUTPUT_TOKENS = 4096
 DIRECT_BUDGET_CHARS = 60_000
@@ -64,58 +72,22 @@ class RouterResult:
     elapsed_seconds: float = 0.0
     error: Optional[str] = None
 
+    @property
+    def input_tokens(self) -> int:
+        return self.direct_input_tokens + self.rlm_input_tokens
 
-@lru_cache(maxsize=1)
-def _load_index() -> dict:
-    with open(LIGHTWEIGHT_JSON_PATH, "r") as f:
-        return json.load(f)
-
-
-@lru_cache(maxsize=1)
-def _load_full() -> dict:
-    with open(FULL_JSON_PATH, "r") as f:
-        return json.load(f)
+    @property
+    def output_tokens(self) -> int:
+        return self.direct_output_tokens + self.rlm_output_tokens
 
 
-def _file_tree() -> list[str]:
-    return _load_index()["file_tree"]
-
-
-def _serialize_index(index: dict) -> str:
-    summary = {
-        "repo_name": index["repo_name"],
-        "description": index["description"],
-    }
-    files_out = {}
-    for path in _file_tree():
-        meta = index["files_metadata"].get(path, {})
-        files_out[path] = {
-            "language": meta.get("language"),
-            "size_lines": meta.get("size_lines"),
-            "imports": meta.get("imports", []),
-        }
-    summary["files"] = files_out
-    text = json.dumps(summary, indent=1, ensure_ascii=False)
-    if len(text) > MAX_INDEX_CHARS:
-        text = text[:MAX_INDEX_CHARS] + "\n... (truncated)"
-    return text
-
-
-def _client() -> "object":
-    return get_client(
-        "openrouter",
-        {
-            "model_name": DEFAULT_MODEL,
-            "api_key": ai_api_key,
-            "sampling_args": {"max_tokens": GAUGE_MAX_OUTPUT_TOKENS},
-        },
-    )
-
-
-def _snapshot_tokens(client) -> tuple[int, int]:
-    inp = sum(client.model_input_tokens.values())
-    out = sum(client.model_output_tokens.values())
-    return inp, out
+@dataclass
+class RouterContext:
+    repo_root: str
+    light_index: dict
+    cfg: Config
+    api_key: str
+    rlm: RLM
 
 
 def heuristic_route(question: str) -> tuple[Optional[str], str]:
@@ -136,24 +108,56 @@ def heuristic_route(question: str) -> tuple[Optional[str], str]:
     return None, "ambiguous"
 
 
-def _named_files(question: str) -> list[str]:
-    tree = _file_tree()
+def serialize_index(index: dict) -> str:
+    summary = {
+        "repo_name": index["repo_name"],
+        "description": index["description"],
+        "files": {
+            path: {
+                "language": meta.get("language"),
+                "size_lines": meta.get("size_lines"),
+                "imports": meta.get("imports", []),
+            }
+            for path, meta in index["files_metadata"].items()
+        },
+    }
+    text = __import__("json").dumps(summary, indent=1, ensure_ascii=False)
+    if len(text) > MAX_INDEX_CHARS:
+        text = text[:MAX_INDEX_CHARS] + "\n... (truncated)"
+    return text
+
+
+def _client(ctx: RouterContext):
+    return get_client(
+        "openrouter",
+        {
+            "model_name": ctx.cfg.model,
+            "api_key": ctx.api_key,
+            "sampling_args": {"max_tokens": GAUGE_MAX_OUTPUT_TOKENS},
+        },
+    )
+
+
+def _snapshot_tokens(client) -> tuple[int, int]:
+    return sum(client.model_input_tokens.values()), sum(client.model_output_tokens.values())
+
+
+def _named_files(question: str, file_tree: list[str]) -> list[str]:
     q = question.lower()
-    matches = [p for p in tree if p.lower() in q]
+    matches = [p for p in file_tree if p.lower() in q]
     if not matches:
-        matches = [p for p in tree if os.path.basename(p).lower() in q]
+        matches = [p for p in file_tree if os.path.basename(p).lower() in q]
     return matches[:EVIDENCE_FILES_PER_ROUND]
 
 
-def _resolve_paths(requested: list[str]) -> list[str]:
-    tree = _file_tree()
+def _resolve_paths(requested: list[str], file_tree: list[str]) -> list[str]:
     resolved = []
     seen = set()
     for path in requested[:EVIDENCE_FILES_PER_ROUND]:
-        if path in tree:
+        if path in file_tree:
             candidate = path
         else:
-            matches = [p for p in tree if os.path.basename(p).lower() == os.path.basename(path).lower()]
+            matches = [p for p in file_tree if os.path.basename(p).lower() == os.path.basename(path).lower()]
             candidate = matches[0] if matches else None
         if candidate and candidate not in seen:
             seen.add(candidate)
@@ -161,38 +165,33 @@ def _resolve_paths(requested: list[str]) -> list[str]:
     return resolved
 
 
-def _retrieve(paths: list[str]) -> str:
-    full = _load_full()
-    files = full["files"]
+def _retrieve(ctx: RouterContext, paths: list[str]) -> str:
+    tree = ctx.light_index["file_tree"]
     out = []
     budget = DIRECT_BUDGET_CHARS
-    for path in _resolve_paths(paths):
-        entry = files.get(path)
-        if not entry:
+    for path in _resolve_paths(paths, tree):
+        content = indexer.read_local_file(ctx.repo_root, path)
+        if content.startswith(indexer.BLOCKED_PREFIX) or content.startswith("File not found"):
             continue
-        content = entry.get("content", "")
-        n = entry.get("size_lines", 0)
         if len(content) > SNIPPET_LIMIT_CHARS:
             head = content[:SNIPPET_LIMIT_CHARS - SNIPPET_TAIL_CHARS]
             tail = content[-SNIPPET_TAIL_CHARS:]
             content = head + "\n... [truncated middle] ...\n" + tail
         if budget - len(content) < 0:
             break
-        out.append(f"FILE {path} ({n} lines):\n{content}")
+        out.append(f"FILE {path}:\n{content}")
         budget -= len(content)
     return "\n\n".join(out)
 
 
-def _gauge_messages(
-    question: str, index_text: str, evidence: str, allow_files: bool
-) -> list[dict]:
+def _gauge_messages(question: str, index_text: str, evidence: str, allow_files: bool) -> list[dict]:
     custom = (
         "Do NOT request files. If the index alone is insufficient to answer "
         "reliably, respond with UNSURE."
         if not allow_files
         else (
-            "You may request the up to 4 specific files you need (only paths from "
-            "the FILE TREE) and they will be provided before you answer."
+            "You may request up to 4 specific files you need (only paths from "
+            "the FILE TREE) and they will be read from disk before you answer."
         )
     )
     system = (
@@ -210,10 +209,7 @@ def _gauge_messages(
         f"- {custom}\n"
         "- Keep ANSWER concise and directly on point."
     )
-    user = (
-        f"QUESTION:\n{question}\n\n"
-        f"REPOSITORY INDEX:\n{index_text}\n"
-    )
+    user = f"QUESTION:\n{question}\n\nREPOSITORY INDEX:\n{index_text}\n"
     if evidence:
         user += f"\nFILE EXCERPTS:\n{evidence}\n"
     return [
@@ -225,138 +221,103 @@ def _gauge_messages(
 def _parse_response(response: str, file_tree: list[str]) -> tuple[str, list[str]]:
     if not response:
         return "UNSURE", []
-    text = response.strip()
-    match = _SECTION_HEADER.search(text)
+    match = _SECTION_HEADER.search(response.strip())
     if not match:
         return "UNSURE", []
     marker = match.group(1).upper()
-    rest = text[match.end():].strip()
+    rest = response.strip()[match.end():].strip()
     if marker == "UNSURE":
         return "UNSURE", []
     if marker == "ANSWER":
-        answer_text = rest if rest else ""
-        if _COMPLAINT_RE.search(answer_text):
+        if _COMPLAINT_RE.search(rest):
             return "UNSURE", []
-        return "ANSWER", [answer_text]
+        return "ANSWER", [rest]
     if marker == "NEED_FILES":
         cleaned = re.sub(r"[\[\]\"']", "", rest)
         raw = [p.strip() for p in re.split(r"[,;\n]", cleaned) if p.strip()]
         valid = list(dict.fromkeys(p for p in raw if p in file_tree))
-        if not valid:
-            return "UNSURE", []
-        return "NEED_FILES", valid[:EVIDENCE_FILES_PER_ROUND]
+        return ("NEED_FILES", valid[:EVIDENCE_FILES_PER_ROUND]) if valid else ("UNSURE", [])
     return "UNSURE", []
 
 
-def _escalate_to_rlm(rlm: Optional[RLM], question: str, reason: str) -> RouterResult:
+def _escalate_to_rlm(ctx: RouterContext, question: str, reason: str) -> RouterResult:
     start = time.perf_counter()
-    if rlm is None:
-        rlm = _create_default_rlm()
-        close_after = True
-    else:
-        close_after = False
     try:
-        result = rlm.completion(prompt="", root_prompt=question)
+        result = ctx.rlm.completion(prompt="", root_prompt=question)
     except Exception as exc:
         return RouterResult(
-            answer=None,
-            tier="RLM",
-            reason=reason,
-            answer_source="error",
-            error=str(exc),
-            elapsed_seconds=time.perf_counter() - start,
+            answer=None, tier="RLM", reason=reason, answer_source="error",
+            error=str(exc), elapsed_seconds=time.perf_counter() - start,
         )
-    finally:
-        if close_after:
-            rlm.close()
-    iterations = 0
-    if result.metadata:
-        iterations = len(result.metadata.get("iterations", []))
+    usage = rlm_engine.usage_from_result(result)
     return RouterResult(
         answer=result.response,
         tier="RLM",
         reason=reason,
         answer_source="rlm",
-        rlm_input_tokens=result.usage_summary.total_input_tokens,
-        rlm_output_tokens=result.usage_summary.total_output_tokens,
-        rlm_iterations=iterations,
+        rlm_input_tokens=usage["input_tokens"],
+        rlm_output_tokens=usage["output_tokens"],
+        rlm_iterations=usage["iterations"],
         elapsed_seconds=time.perf_counter() - start,
     )
 
 
-def route_and_answer(question: str, rlm: Optional[RLM] = None) -> RouterResult:
+def route_and_answer(ctx: RouterContext, question: str) -> RouterResult:
     start = time.perf_counter()
-    index_text = _serialize_index(_load_index())
-    file_tree = _file_tree()
+    index_text = serialize_index(ctx.light_index)
+    file_tree = ctx.light_index["file_tree"]
 
     category, reason = heuristic_route(question)
     if category == "RLM":
-        return _escalate_to_rlm(rlm, question, reason)
+        return _escalate_to_rlm(ctx, question, reason)
     if category == "META":
-        tier = "META"
-        allow_files = False
-        route_reason = reason
+        tier, allow_files, route_reason = "META", False, reason
     else:
-        tier = "DIRECT"
-        allow_files = True
-        route_reason = "ambiguous -> gauge"
+        tier, allow_files, route_reason = "DIRECT", True, "ambiguous -> gauge"
 
-    client = _client()
+    client = _client(ctx)
     evidence_paths: list[str] = []
     evidence_text = ""
     prior_in, prior_out = _snapshot_tokens(client)
 
-    named = _named_files(question)
-    if named:
+    named = _named_files(question, file_tree)
+    if named and allow_files:
         evidence_paths = named
-        evidence_text = _retrieve(named)
+        evidence_text = _retrieve(ctx, named)
         route_reason += f"; preloaded named files {named}"
 
     for round_idx in range(GAUGE_ROUNDS):
         messages = _gauge_messages(question, index_text, evidence_text, allow_files)
         try:
-            response = client.completion(messages, model=DEFAULT_MODEL)
+            response = client.completion(messages, model=ctx.cfg.model)
         except Exception as exc:
-            return _escalate_to_rlm(
-                rlm, question, f"direct tier failed (round {round_idx}): {exc}"
-            )
+            return _escalate_to_rlm(ctx, question, f"direct tier failed (round {round_idx}): {exc}")
 
         kind, payload = _parse_response(response, file_tree)
         if kind == "ANSWER":
             in_tok, out_tok = _snapshot_tokens(client)
             return RouterResult(
-                answer=payload[0],
-                tier=tier,
-                reason=route_reason,
+                answer=payload[0], tier=tier, reason=route_reason,
                 answer_source=f"gauge_round_{round_idx}",
-                evidence_paths=evidence_paths,
-                direct_calls=round_idx + 1,
+                evidence_paths=evidence_paths, direct_calls=round_idx + 1,
                 direct_input_tokens=in_tok - prior_in,
                 direct_output_tokens=out_tok - prior_out,
                 elapsed_seconds=time.perf_counter() - start,
             )
-        if kind == "NEED_FILES":
-            if round_idx >= GAUGE_ROUNDS - 1 or not allow_files:
-                break
+        if kind == "NEED_FILES" and allow_files and round_idx < GAUGE_ROUNDS - 1:
             evidence_paths = payload
-            evidence_text = _retrieve(payload)
+            evidence_text = _retrieve(ctx, payload)
             if not evidence_text:
-                route_reason += f"; requested files not found in repo ({payload})"
+                route_reason += f"; requested files unavailable ({payload})"
                 break
             route_reason += f"; retrieved {payload}"
             continue
         break
 
     in_tok, out_tok = _snapshot_tokens(client)
-    result = _escalate_to_rlm(rlm, question, route_reason)
+    result = _escalate_to_rlm(ctx, question, route_reason)
     result.direct_calls = GAUGE_ROUNDS
     result.direct_input_tokens = in_tok - prior_in
     result.direct_output_tokens = out_tok - prior_out
     result.elapsed_seconds = time.perf_counter() - start
     return result
-
-
-def _create_default_rlm() -> RLM:
-    from rlm_config import create_rlm
-
-    return create_rlm()
