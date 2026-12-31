@@ -63,15 +63,19 @@ def _doctor(apply_patch: bool, check_only: bool) -> int:
     try:
         rlm_path = patch_rlm.find_rlm_rlm_py()
         prompts_path = patch_rlm.find_rlm_prompts_py(rlm_path)
+        local_repl_path = patch_rlm.find_rlm_local_repl_py(rlm_path)
     except FileNotFoundError as e:
         console.print(f"[red]{e}[/red]")
         return 1
     rlm_content = rlm_path.read_text()
     prompts_content = prompts_path.read_text()
+    local_repl_content = local_repl_path.read_text()
     patched = patch_rlm.is_patched(rlm_content)
     prompts_patched = patch_rlm.is_prompts_patched(prompts_content)
-    console.print(f"rlm/core/rlm.py      : {'patched' if patched else 'NOT patched'} ({rlm_path})")
-    console.print(f"rlm/utils/prompts.py : {'patched' if prompts_patched else 'NOT patched'} ({prompts_path})")
+    local_repl_patched = patch_rlm.is_local_repl_patched(local_repl_content)
+    console.print(f"rlm/core/rlm.py          : {'patched' if patched else 'NOT patched'} ({rlm_path})")
+    console.print(f"rlm/utils/prompts.py     : {'patched' if prompts_patched else 'NOT patched'} ({prompts_path})")
+    console.print(f"rlm/environments/local_repl.py : {'patched' if local_repl_patched else 'NOT patched'} ({local_repl_path})")
     if not check_only and apply_patch:
         if not patched:
             rlm_path.write_text(patch_rlm.apply_patch(rlm_content))
@@ -79,8 +83,11 @@ def _doctor(apply_patch: bool, check_only: bool) -> int:
         if not prompts_patched:
             prompts_path.write_text(patch_rlm.apply_prompts_patch(prompts_content))
             console.print("[green]Applied prompts.py patch.[/green]")
-    elif not patched or not prompts_patched:
-        console.print("[yellow]Run `codemind doctor --apply-patch` to enable cross-session RLM persistence.[/yellow]")
+        if not local_repl_patched:
+            local_repl_path.write_text(patch_rlm.apply_local_repl_patch(local_repl_content))
+            console.print("[green]Applied local_repl.py patch.[/green]")
+    elif not patched or not prompts_patched or not local_repl_patched:
+        console.print("[yellow]Run `codemind doctor --apply-patch` to enable persistence and REPL AST guardrails.[/yellow]")
     return 0
 
 
@@ -92,6 +99,7 @@ def _config_command(action: str, args: list[str]) -> int:
         console.print(f"data:   {paths.data_dir()}")
         console.print(f"provider: {cfg.provider}")
         console.print(f"key:    {config.key_source(cfg.provider)}")
+        console.print(f"sandbox: {config.SECURITY_POLICY}")
         console.print(cfg)
         return 0
     if action == "set-key":
@@ -105,6 +113,8 @@ def _config_command(action: str, args: list[str]) -> int:
             console.print(f"[red]Could not store key: {config.redact(str(e), args[0])}[/red]")
             return 1
         console.print(f"[green]API key stored ({where}).[/green]")
+        if where.startswith("file:"):
+            console.print("[yellow]No OS keyring backend found; stored in a chmod-600 local file.[/yellow]")
         return 0
     if action == "delete-key":
         provider = args[0] if args else cfg.provider

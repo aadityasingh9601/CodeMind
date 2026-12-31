@@ -22,7 +22,7 @@ READ-ONLY / LOCAL GUARDRAILS:
   .codemindignore are blocked; a "[BLOCKED ...]" result is final.
 - Never attempt to access API keys or environment variables.
 
-TURN BUDGET (critical): HARD LIMIT of 8 turns; every turn re-sends prior history.
+TURN BUDGET (critical): HARD LIMIT of the configured max_iterations turns; every turn re-sends prior history.
 Aim to finish by turn 3-4. Do not emit commentary-only turns — every turn must
 run a tool or submit the answer.
 

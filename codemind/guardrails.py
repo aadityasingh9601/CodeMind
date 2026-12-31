@@ -15,6 +15,7 @@ Layers:
 Importable standalone for unit testing.
 """
 
+import ast as _ast
 import builtins as _builtins
 import os as _os
 import re as _re
@@ -23,12 +24,43 @@ import types as _types
 _PermissionError = _builtins.PermissionError
 _ImportError = _builtins.ImportError
 
+SETUP_CODE_SENTINEL = "_CODEMIND_SETUP_CODE"
+
 _ALLOWED_IMPORT_MODULES = frozenset({
-    "json", "re", "os", "pathlib", "collections", "itertools", "functools",
+    "json", "re", "os", "collections", "itertools", "functools",
     "math", "ast", "typing", "dataclasses", "string", "random", "statistics",
     "datetime", "time", "uuid", "copy", "operator", "difflib", "textwrap",
-    "io", "enum", "hashlib", "base64", "heapq", "bisect", "decimal",
+    "enum", "hashlib", "base64", "heapq", "bisect", "decimal",
     "fractions", "pprint", "unicodedata", "binascii", "struct", "zlib",
+})
+
+_FORBIDDEN_NAME_IDS = frozenset({
+    "__builtins__", "_real_builtins", "_host_sys", "_LRI", "_lri_mod",
+    "_CODEBASE_ROOT", "_IGNORE_PATTERNS", "_SAFE_OS_PROXY",
+    "_apply_repl_guardrails", "make_jailed_open", "make_allowlist_import",
+    "_build_safe_os", "validate_repl_code",
+})
+
+_FORBIDDEN_CALL_NAMES = frozenset({
+    "eval", "exec", "compile", "input", "globals", "locals",
+    "setattr", "delattr", "__import__",
+})
+
+_FORBIDDEN_ATTR_NAMES = frozenset({
+    "__class__", "__bases__", "__mro__", "__subclasses__", "__globals__",
+    "__code__", "__builtins__", "__reduce__", "__reduce_ex__", "__getattribute__",
+    "__dict__", "__loader__", "__spec__", "__init_subclass__", "__bytes__",
+    "func_globals", "func_code", "f_globals", "f_builtins", "f_locals",
+    "gi_frame", "cr_frame", "ag_frame", "tb_frame",
+})
+
+_FORBIDDEN_CALL_ATTRS = _FORBIDDEN_ATTR_NAMES | frozenset({
+    "system", "popen", "posix_spawn", "spawnv", "spawnve", "spawnvp",
+    "spawnl", "spawnle", "spawnlp", "spawnlpe", "execl", "execle", "execlp",
+    "execv", "execve", "execvp", "execvpe", "fork", "forkpty", "kill",
+    "killpg", "chdir", "fchdir", "chmod", "chown", "remove", "unlink",
+    "rmdir", "mkdir", "makedirs", "rename", "replace", "symlink", "link",
+    "putenv", "unsetenv", "write", "writelines", "write_text", "write_bytes",
 })
 
 _OS_BLOCKED_ATTRS = frozenset({
@@ -69,7 +101,7 @@ def _is_secret_env_key(name: str) -> bool:
 def _build_safe_os() -> _types.ModuleType:
     proxy = _types.ModuleType("os")
     for attr in dir(_os):
-        if attr in _OS_BLOCKED_ATTRS or attr.startswith("__"):
+        if attr in _OS_BLOCKED_ATTRS or attr == "path" or attr.startswith("__"):
             continue
         try:
             setattr(proxy, attr, getattr(_os, attr))
@@ -103,7 +135,7 @@ def _is_sensitive_relpath(rel: str, ignore_patterns=()) -> bool:
 def make_jailed_open(allowed_roots: tuple[str, ...], ignore_patterns=(), real_open=open):
     def jailed_open(file, mode="r", *args, **kwargs):
         if isinstance(file, int):
-            return real_open(file, mode, *args, **kwargs)
+            raise _PermissionError("[GUARDRAIL] file descriptor open blocked")
         if isinstance(mode, str) and any(ch in mode for ch in "wax+"):
             raise _PermissionError(
                 f"[GUARDRAIL] write mode blocked: open({file!r}, {mode!r})"
@@ -115,17 +147,15 @@ def make_jailed_open(allowed_roots: tuple[str, ...], ignore_patterns=(), real_op
 
         resolved = _os.path.realpath(path)
         roots = tuple(_os.path.realpath(r) for r in allowed_roots)
-        cwd = _os.path.realpath(_os.getcwd())
         inside = False
         for root in roots:
             if resolved == root or resolved.startswith(root + _os.sep):
                 inside = True
-                if root != cwd:
-                    rel = _os.path.relpath(resolved, root).replace(_os.sep, "/")
-                    if _is_sensitive_relpath(rel, ignore_patterns):
-                        raise _PermissionError(
-                            f"[GUARDRAIL] sensitive path blocked: {path}"
-                        )
+                rel = _os.path.relpath(resolved, root).replace(_os.sep, "/")
+                if _is_sensitive_relpath(rel, ignore_patterns):
+                    raise _PermissionError(
+                        f"[GUARDRAIL] sensitive path blocked: {path}"
+                    )
                 break
         if not inside:
             raise _PermissionError(f"[GUARDRAIL] path outside allowed roots: {path}")
@@ -149,6 +179,63 @@ def make_allowlist_import(real_import=__import__):
     return allowlist_import
 
 
+def _make_guarded_getattr(real_getattr=_builtins.getattr):
+    def guarded_getattr(obj, name, *args, **kwargs):
+        if isinstance(name, str):
+            if name in _FORBIDDEN_ATTR_NAMES or (
+                name.startswith("__") and name.endswith("__")
+            ):
+                raise _PermissionError(f"[GUARDRAIL] attribute blocked: {name}")
+        return real_getattr(obj, name, *args, **kwargs)
+
+    return guarded_getattr
+
+
+def validate_repl_code(code: str) -> None:
+    if SETUP_CODE_SENTINEL in code:
+        return
+    try:
+        tree = _ast.parse(code)
+    except SyntaxError:
+        return
+    for node in _ast.walk(tree):
+        if isinstance(node, _ast.Name) and node.id in _FORBIDDEN_NAME_IDS:
+            raise _PermissionError(f"[GUARDRAIL] name blocked: {node.id}")
+        elif isinstance(node, _ast.Import):
+            for alias in node.names:
+                if alias.name.split(".")[0] not in _ALLOWED_IMPORT_MODULES:
+                    raise _PermissionError(f"[GUARDRAIL] import blocked: {alias.name}")
+        elif isinstance(node, _ast.ImportFrom):
+            if node.level not in (0, None):
+                raise _PermissionError(f"[GUARDRAIL] relative import blocked: {node.module!r}")
+            base = (node.module or "").split(".")[0]
+            if base not in _ALLOWED_IMPORT_MODULES:
+                raise _PermissionError(f"[GUARDRAIL] import blocked: {node.module!r}")
+        elif isinstance(node, _ast.Attribute):
+            if node.attr in _FORBIDDEN_ATTR_NAMES or (
+                node.attr.startswith("__") and node.attr.endswith("__")
+            ):
+                raise _PermissionError(f"[GUARDRAIL] attribute blocked: {node.attr}")
+        elif isinstance(node, _ast.Call):
+            func = node.func
+            if isinstance(func, _ast.Name) and func.id in _FORBIDDEN_CALL_NAMES:
+                raise _PermissionError(f"[GUARDRAIL] call blocked: {func.id}")
+            if isinstance(func, _ast.Attribute) and func.attr in _FORBIDDEN_CALL_ATTRS:
+                raise _PermissionError(f"[GUARDRAIL] call blocked: {func.attr}")
+            if isinstance(func, _ast.Name) and func.id == "getattr" and len(node.args) >= 2:
+                arg = node.args[1]
+                if isinstance(arg, _ast.Constant) and isinstance(arg.value, str):
+                    if arg.value in _FORBIDDEN_ATTR_NAMES or (
+                        arg.value.startswith("__") and arg.value.endswith("__")
+                    ):
+                        raise _PermissionError(f"[GUARDRAIL] attribute blocked: {arg.value}")
+            if isinstance(func, _ast.Name) and func.id == "open" and len(node.args) >= 2:
+                mode_arg = node.args[1]
+                if isinstance(mode_arg, _ast.Constant) and isinstance(mode_arg.value, str):
+                    if any(ch in mode_arg.value for ch in "wax+"):
+                        raise _PermissionError(f"[GUARDRAIL] write mode blocked: open(..., {mode_arg.value!r})")
+
+
 def _apply_repl_guardrails(builtins_dict: dict, repo_root: str, ignore_patterns=()) -> None:
     if not isinstance(builtins_dict, dict):
         raise RuntimeError("[GUARDRAIL] __builtins__ is not a dict; refusing to patch")
@@ -165,6 +252,9 @@ def _apply_repl_guardrails(builtins_dict: dict, repo_root: str, ignore_patterns=
         allowed_roots, ignore_patterns=ignore_patterns, real_open=real_open
     )
     builtins_dict["__import__"] = make_allowlist_import(real_import=real_import)
+    builtins_dict["getattr"] = _make_guarded_getattr(
+        builtins_dict.get("getattr", _builtins.getattr)
+    )
 
     for name in ("setattr", "delattr"):
         builtins_dict.pop(name, None)

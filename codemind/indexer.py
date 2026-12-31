@@ -384,6 +384,10 @@ def read_local_file(repo_root: str, path: str) -> str:
     abs_path = _realpath_relative(root, path)
     if abs_path is None:
         return f"{BLOCKED_PREFIX}: path outside repo root: {path}"
+    resolved_rel = os.path.relpath(abs_path, root).replace(os.sep, "/")
+    resolved_reason = rules.skip_reason(resolved_rel)
+    if resolved_reason:
+        return f"{BLOCKED_PREFIX}: skipped ({resolved_reason}): {path}"
     if not os.path.exists(abs_path):
         return f"File not found: {path}"
     if os.path.isdir(abs_path):

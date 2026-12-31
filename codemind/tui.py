@@ -215,7 +215,8 @@ class TUI:
     def _show_config(self) -> None:
         self.console.print(
             f"model: {self.cfg.model}\n"
-            f"api key: {config.key_source()}\n"
+            f"api key: {config.key_source(self.cfg.provider)}\n"
+            f"sandbox: {config.SECURITY_POLICY}\n"
             f"max_iterations: {self.cfg.max_iterations} | max_timeout: {self.cfg.max_timeout}s | "
             f"max_budget: {self.cfg.max_budget}\n"
             f"data dir: {paths.data_dir()}\n"
@@ -223,11 +224,17 @@ class TUI:
         )
 
     def _update_model(self, model: str) -> None:
+        old_model = self.cfg.model
         self.cfg.model = model.strip()
         config.save_config(self.cfg)
-        self.console.print(f"[green]Model set to {self.cfg.model}[/green] (takes effect on next query/restart)")
-        if self.ws and self.ws.router_ctx:
-            self.ws.router_ctx.cfg = self.cfg
+        if self.ws and self.cfg.model != old_model:
+            try:
+                session_store.rebuild_for_model(self.ws, self.cfg)
+            except Exception as e:
+                self.console.print(f"[yellow]Model saved, but could not rebuild this session: {config.redact(str(e), self.ws.api_key)}[/yellow]")
+                self.console.print("[dim]Start a new session with /new or restart to use it in the RLM tier.[/dim]")
+                return
+        self.console.print(f"[green]Model set to {self.cfg.model}[/green]")
 
     def _pick_model(self) -> None:
         spec = config.provider_spec(self.cfg.provider)
@@ -368,6 +375,8 @@ class TUI:
                 self.console.print(f"[red]Could not store key: {config.redact(str(e), api_key)}[/red]")
                 return
             self.console.print(f"[green]API key stored ({where}).[/green]")
+            if where.startswith("file:"):
+                self.console.print("[yellow]No OS keyring backend found; stored in a chmod-600 local file.[/yellow]")
 
         old_provider = self.cfg.provider
         old_model = self.cfg.model

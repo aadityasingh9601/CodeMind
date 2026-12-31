@@ -34,6 +34,7 @@ def build_setup_code(repo_root: str, ignore_patterns: list[tuple[str, bool, bool
     patterns = ignore_patterns if ignore_patterns is not None else indexer.load_ignore_rules(repo_root).serialized_patterns()
 
     boot = (
+        f"# {guardrails.SETUP_CODE_SENTINEL}\n"
         "import sys as _host_sys\n"
         "import builtins as _real_builtins\n"
         f"_host_sys.path.insert(0, {source_parent!r})\n"

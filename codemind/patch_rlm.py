@@ -15,6 +15,10 @@ rlm/utils/prompts.py:
   turns remain, forcing the model to submit its best-supported answer instead
   of exhausting the turn budget unsubmitted.
 
+rlm/environments/local_repl.py:
+- An AST pre-execution validator call in execute_code() enforcing the
+  codemind REPL allowlist and blocking reflection/write/exec escapes.
+
 Usage:
     python patch_rlm.py          # auto-detect venv and patch
     python patch_rlm.py --check  # check if already patched
@@ -219,6 +223,43 @@ def _check_contains(content: str, needle: str, label: str) -> None:
         )
 
 
+LOCAL_REPL_SENTINEL = "_cm_guardrails.validate_repl_code(code)"
+LOCAL_REPL_OLD = (
+    "                combined = {**self.globals, **self.locals}\n"
+    "                exec(code, combined, combined)\n"
+)
+LOCAL_REPL_NEW = (
+    "                from codemind import guardrails as _cm_guardrails\n"
+    "                _cm_guardrails.validate_repl_code(code)\n"
+    "                combined = {**self.globals, **self.locals}\n"
+    "                exec(code, combined, combined)\n"
+)
+
+
+def find_rlm_local_repl_py(rlm_path: Path) -> Path:
+    local = rlm_path.parent.parent / "environments" / "local_repl.py"
+    if not local.exists():
+        raise FileNotFoundError(f"Could not find rlm/environments/local_repl.py near {rlm_path}")
+    return local
+
+
+def is_local_repl_patched(content: str) -> bool:
+    return LOCAL_REPL_SENTINEL in content
+
+
+def apply_local_repl_patch(content: str) -> str:
+    if is_local_repl_patched(content):
+        return content
+    _check_contains(content, LOCAL_REPL_OLD, "the local_repl execute_code block")
+    return content.replace(LOCAL_REPL_OLD, LOCAL_REPL_NEW)
+
+
+def revert_local_repl_patch(content: str) -> str:
+    if not is_local_repl_patched(content):
+        return content
+    return content.replace(LOCAL_REPL_NEW, LOCAL_REPL_OLD)
+
+
 def revert_patch(content: str) -> str:
     """Revert all patches from the file content."""
     # Remove the _skip_next_context_add flag block (4 comment lines + 1 assignment line)
@@ -276,19 +317,23 @@ def main():
 
     try:
         prompts_path = find_rlm_prompts_py(rlm_path)
+        local_repl_path = find_rlm_local_repl_py(rlm_path)
     except FileNotFoundError as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(1)
 
     print(f"Found: {rlm_path}")
     print(f"Found: {prompts_path}")
+    print(f"Found: {local_repl_path}")
 
     rlm_content = rlm_path.read_text()
     prompts_content = prompts_path.read_text()
+    local_repl_content = local_repl_path.read_text()
 
     if args.check:
-        print("rlm/core/rlm.py       :", "Already patched." if is_patched(rlm_content) else "Not patched.")
-        print("rlm/utils/prompts.py  :", "Already patched." if is_prompts_patched(prompts_content) else "Not patched.")
+        print("rlm/core/rlm.py             :", "Already patched." if is_patched(rlm_content) else "Not patched.")
+        print("rlm/utils/prompts.py        :", "Already patched." if is_prompts_patched(prompts_content) else "Not patched.")
+        print("rlm/environments/local_repl.py :", "Already patched." if is_local_repl_patched(local_repl_content) else "Not patched.")
         return
 
     if args.unpatch:
@@ -302,6 +347,11 @@ def main():
             print("rlm/utils/prompts.py patch reverted successfully.")
         else:
             print("rlm/utils/prompts.py: not patched — nothing to revert.")
+        if is_local_repl_patched(local_repl_content):
+            local_repl_path.write_text(revert_local_repl_patch(local_repl_content))
+            print("rlm/environments/local_repl.py patch reverted successfully.")
+        else:
+            print("rlm/environments/local_repl.py: not patched — nothing to revert.")
         return
 
     if is_patched(rlm_content):
@@ -320,6 +370,16 @@ def main():
     else:
         prompts_path.write_text(apply_prompts_patch(prompts_content))
         print("rlm/utils/prompts.py patch applied successfully (deadline nudge).")
+
+    if is_local_repl_patched(local_repl_content):
+        print("rlm/environments/local_repl.py: Already patched — nothing to do.")
+    else:
+        try:
+            local_repl_path.write_text(apply_local_repl_patch(local_repl_content))
+        except ValueError as e:
+            print(f"Error: {e}", file=sys.stderr)
+            sys.exit(1)
+        print("rlm/environments/local_repl.py patch applied successfully (AST guardrails).")
 
 
 if __name__ == "__main__":

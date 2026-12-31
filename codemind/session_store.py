@@ -143,6 +143,21 @@ def ask(ws: Workspace, question: str, db_path: Path | None = None) -> router.Rou
     return result
 
 
+def rebuild_for_model(ws: Workspace, cfg: config.Config) -> None:
+    ignore_patterns = indexer.load_ignore_rules(ws.repo.root).serialized_patterns()
+    rlm = rlm_engine.create_rlm(cfg, ws.repo.root, ws.api_key, ignore_patterns)
+    try:
+        rlm_engine.resume_session_state(rlm, str(ws.state_path))
+    except Exception:
+        rlm.close()
+        raise
+    close(ws)
+    ws.cfg = cfg
+    ws.rlm = rlm
+    ws.router_ctx.cfg = cfg
+    ws.router_ctx.rlm = rlm
+
+
 def close(ws: Workspace) -> None:
     try:
         ws.rlm.close()

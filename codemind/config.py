@@ -21,6 +21,7 @@ from codemind import paths
 
 KEYRING_SERVICE = "codemind"
 DEFAULT_PROVIDER = "openrouter"
+SECURITY_POLICY = "in-process read-only; deny: write, exec, network, secrets"
 
 PROVIDERS: dict[str, dict[str, Any]] = {
     "openrouter": {
@@ -99,7 +100,7 @@ class Config:
     max_timeout: float = 240.0
     max_errors: int = 3
     max_tokens: int = 200_000
-    max_budget: float | None = None
+    max_budget: float | None = 2.0
     max_session_queries: int = 200
     temperature: float = 0.2
     reindex_on_start: bool = False
@@ -204,7 +205,21 @@ def _load_secrets() -> dict[str, str]:
 def _save_secrets(data: dict[str, str]) -> Path:
     path = _secrets_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    try:
+        os.chmod(path.parent, stat.S_IRWXU)
+    except OSError:
+        pass
+    try:
+        os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
+    except OSError:
+        pass
+    fd = os.open(
+        str(path),
+        os.O_WRONLY | os.O_CREAT | os.O_TRUNC,
+        stat.S_IRUSR | stat.S_IWUSR,
+    )
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(json.dumps(data, indent=2) + "\n")
     try:
         os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
     except OSError:
@@ -257,7 +272,7 @@ def store_api_key(api_key: str, provider: str | None = None) -> str:
         data = _load_secrets()
         data[keyring_user] = api_key
         path = _save_secrets(data)
-        return f"file:{path}"
+        return f"file:{path} (plaintext fallback; no OS keyring backend)"
 
 
 def delete_api_key(provider: str | None = None) -> None:

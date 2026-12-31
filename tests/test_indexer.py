@@ -58,3 +58,16 @@ def test_binary_file_not_indexed_as_source(sample_repo):
     (sample_repo / "blob.bin").write_bytes(b"\x00\x01\x02\xff")
     idx = indexer.build_lightweight_index(str(sample_repo))
     assert "blob.bin" not in idx["file_tree"]
+
+
+def test_read_local_file_blocks_symlink_to_sensitive_target(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / ".env").write_text("SECRET=supersecret\n")
+    (repo / "link.py").symlink_to(repo / ".env")
+    (repo / "ignored.txt").write_text("private\n")
+    (repo / ".codemindignore").write_text("ignored.txt\n")
+    (repo / "link_ignored.py").symlink_to(repo / "ignored.txt")
+    assert indexer.read_local_file(str(repo), "link.py").startswith(indexer.BLOCKED_PREFIX)
+    assert indexer.read_local_file(str(repo), "link_ignored.py").startswith(indexer.BLOCKED_PREFIX)
+    assert "supersecret" not in indexer.get_multiple_files_local(str(repo), ["link.py"])["link.py"]
