@@ -1,8 +1,8 @@
-# RepoChat
+# CodeMind
 
 Chat with a GitHub repository and get answers grounded in its source files.
 
-![RepoChat demo](https://placehold.co/1200x675/f8fafc/475569?text=RepoChat+Demo+%E2%80%94+replace+with+screenshot+or+video)
+![CodeMind demo](https://placehold.co/1200x675/f8fafc/475569?text=CodeMind+Demo+%E2%80%94+replace+with+screenshot+or+video)
 
 > Replace this placeholder with a screenshot, GIF, or video demo.
 
@@ -24,7 +24,7 @@ Chat with a GitHub repository and get answers grounded in its source files.
 ## Demo
 
 <!-- Replace the image/link below with the real project screenshot or demo video. -->
-[![RepoChat demo](https://placehold.co/1200x675/f8fafc/475569?text=RepoChat+Demo+%E2%80%94+replace+with+screenshot+or+video)](https://placehold.co/1200x675/f8fafc/475569?text=RepoChat+Demo+%E2%80%94+replace+with+screenshot+or+video)
+[![CodeMind demo](https://placehold.co/1200x675/f8fafc/475569?text=CodeMind+Demo+%E2%80%94+replace+with+screenshot+or+video)](https://placehold.co/1200x675/f8fafc/475569?text=CodeMind+Demo+%E2%80%94+replace+with+screenshot+or+video)
 
 ## What It Does
 
