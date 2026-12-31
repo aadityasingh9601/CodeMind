@@ -1,8 +1,12 @@
 # CodeMind (TUI)
 
-Ask questions about a local codebase from your terminal — grounded in real source files, with a read-only safety layer.
+## Introduction
 
-> This is the **TUI branch**: a local terminal app. The web app lives on the `webui` branch.
+**CodeMind is an AI codebase analyzer built to help developers onboard onto unfamiliar repositories faster and contribute to open-source projects more effectively.** Give it a repository — a GitHub URL in the web app, or a local clone in this TUI branch — and ask natural-language questions about it. CodeMind ingests the codebase into a lightweight index, then reads the real source files on demand to answer with explanations grounded in the code and cited file paths.
+
+Unlike RAG-based approaches that split code into fixed chunks and retrieve a handful of snippets, CodeMind uses a **Recursive Language Model (RLM)** architecture. It places the repository's context in a `context` variable inside a persistent Python REPL and lets the model **write Python code to traverse that context dynamically** — fetching exact files, following imports, searching keywords, and delegating large work to sub-LLMs. This avoids the **context rot and scaling limits** of stuffing a whole codebase (or brittle retrieved chunks) into one prompt, so answers stay grounded even on large, real-world projects.
+
+> This is the **TUI branch**: a local terminal app that analyzes a local clone. The `webui` branch accepts a GitHub repo URL through a browser.
 
 ![CodeMind TUI demo](https://placehold.co/1200x675/f8fafc/475569?text=CodeMind+TUI+Demo+%E2%80%94+replace+with+screenshot+or+video)
 
@@ -10,6 +14,7 @@ Ask questions about a local codebase from your terminal — grounded in real sou
 
 ## Table of Contents
 
+- [Introduction](#introduction)
 - [What It Does](#what-it-does)
 - [Demo](#demo)
 - [Architecture](#architecture)
