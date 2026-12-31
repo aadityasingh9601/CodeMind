@@ -507,9 +507,15 @@ class TUI:
                 db.rename_session(self.ws.session_id, arg, db_path=self.db_path)
                 self.console.print(f"[green]Renamed session to:[/green] {arg}")
         elif cmd == "/index":
-            if not self._ensure_workspace(force_reindex=True):
+            if not self._ensure_workspace():
                 return False
-            self.console.print(f"[green]Reindexed: {len(self.ws.index['file_tree'])} files[/green]")
+            try:
+                changed = session_store.refresh_index(self.ws, force=True, db_path=self.db_path)
+            except Exception as e:
+                self.console.print(f"[red]{config.redact(str(e), self.ws.api_key)}[/red]")
+                return False
+            state = "updated" if changed else "rebuilt"
+            self.console.print(f"[green]Index {state}: {len(self.ws.index['file_tree'])} files[/green]")
         elif cmd == "/usage":
             if not self.ws:
                 self.console.print("[dim]No active session.[/dim]")

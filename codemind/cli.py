@@ -212,9 +212,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "index":
             root = repo_mod.resolve_repo_root(args.path)
             out = args.output or str(repo_mod.index_path_for(root))
-            index = indexer.build_lightweight_index(root)
-            Path(out).parent.mkdir(parents=True, exist_ok=True)
-            Path(out).write_text(json.dumps(index, indent=2), encoding="utf-8")
+            info = repo_mod.ensure_index(root, force=True)
+            index = repo_mod.load_index(info.index_path)
+            if args.output:
+                Path(out).parent.mkdir(parents=True, exist_ok=True)
+                Path(out).write_text(json.dumps(index, indent=2), encoding="utf-8")
             Console().print(f"[green]Built {out} ({len(index['file_tree'])} files)[/green]")
             return 0
 

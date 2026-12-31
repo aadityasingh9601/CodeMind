@@ -77,6 +77,7 @@ def bootstrap(
             rlm.close()
             raise FileNotFoundError(f"Session state missing: {state_path}")
         rlm_engine.resume_session_state(rlm, str(state_path))
+        rlm_engine.update_context(rlm, index)
     else:
         session_id = new_session_id()
         state_path = _state_path(session_id)
@@ -117,6 +118,10 @@ def ask(ws: Workspace, question: str, db_path: Path | None = None) -> router.Rou
             f"Session query limit reached ({ws.cfg.max_session_queries}). Start a new session with /new."
         )
 
+    info = repo_mod.ensure_index(ws.repo.root, force=False, db_path=db_path)
+    if info.built:
+        refresh_index(ws, force=False, db_path=db_path, info=info)
+
     result = router.route_and_answer(ws.router_ctx, question)
     answer_text = result.answer if result.answer is not None else f"[Error] {result.error or 'no answer'}"
 
@@ -148,6 +153,7 @@ def rebuild_for_model(ws: Workspace, cfg: config.Config) -> None:
     rlm = rlm_engine.create_rlm(cfg, ws.repo.root, ws.api_key, ignore_patterns)
     try:
         rlm_engine.resume_session_state(rlm, str(ws.state_path))
+        rlm_engine.update_context(rlm, ws.index)
     except Exception:
         rlm.close()
         raise
@@ -156,6 +162,23 @@ def rebuild_for_model(ws: Workspace, cfg: config.Config) -> None:
     ws.rlm = rlm
     ws.router_ctx.cfg = cfg
     ws.router_ctx.rlm = rlm
+
+
+def refresh_index(
+    ws: Workspace,
+    force: bool = True,
+    db_path: Path | None = None,
+    info: repo_mod.RepoInfo | None = None,
+) -> bool:
+    info = info or repo_mod.ensure_index(ws.repo.root, force=force, db_path=db_path)
+    index = repo_mod.load_index(info.index_path)
+    changed = info.built or index != ws.index
+    ws.repo = info
+    ws.index = index
+    ws.router_ctx.light_index = index
+    rlm_engine.update_context(ws.rlm, index)
+    rlm_engine.save_session_state(ws.rlm, str(ws.state_path))
+    return changed
 
 
 def close(ws: Workspace) -> None:

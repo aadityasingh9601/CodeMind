@@ -43,7 +43,7 @@ _FORBIDDEN_NAME_IDS = frozenset({
 
 _FORBIDDEN_CALL_NAMES = frozenset({
     "eval", "exec", "compile", "input", "globals", "locals",
-    "setattr", "delattr", "__import__",
+    "setattr", "delattr", "__import__", "vars",
 })
 
 _FORBIDDEN_ATTR_NAMES = frozenset({
@@ -229,8 +229,11 @@ def validate_repl_code(code: str) -> None:
                         arg.value.startswith("__") and arg.value.endswith("__")
                     ):
                         raise _PermissionError(f"[GUARDRAIL] attribute blocked: {arg.value}")
-            if isinstance(func, _ast.Name) and func.id == "open" and len(node.args) >= 2:
-                mode_arg = node.args[1]
+            if isinstance(func, _ast.Name) and func.id == "open":
+                mode_arg = node.args[1] if len(node.args) >= 2 else None
+                for kw in node.keywords:
+                    if kw.arg == "mode":
+                        mode_arg = kw.value
                 if isinstance(mode_arg, _ast.Constant) and isinstance(mode_arg.value, str):
                     if any(ch in mode_arg.value for ch in "wax+"):
                         raise _PermissionError(f"[GUARDRAIL] write mode blocked: open(..., {mode_arg.value!r})")
@@ -244,10 +247,9 @@ def _apply_repl_guardrails(builtins_dict: dict, repo_root: str, ignore_patterns=
     real_import = builtins_dict.get("__import__", __import__)
     cwd = _os.getcwd()
 
-    allowed_roots = tuple({
-        _os.path.realpath(repo_root) if repo_root else cwd,
-        _os.path.realpath(cwd),
-    })
+    allowed_roots = (
+        _os.path.realpath(repo_root) if repo_root else _os.path.realpath(cwd),
+    )
     builtins_dict["open"] = make_jailed_open(
         allowed_roots, ignore_patterns=ignore_patterns, real_open=real_open
     )
@@ -258,6 +260,6 @@ def _apply_repl_guardrails(builtins_dict: dict, repo_root: str, ignore_patterns=
 
     for name in ("setattr", "delattr"):
         builtins_dict.pop(name, None)
-    for name in ("eval", "exec", "compile", "input", "globals", "locals"):
+    for name in ("eval", "exec", "compile", "input", "globals", "locals", "vars"):
         if builtins_dict.get(name) is not None:
             builtins_dict[name] = None

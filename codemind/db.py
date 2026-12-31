@@ -209,16 +209,16 @@ def list_sessions(
                           (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id) AS message_count,
                           (SELECT COALESCE(SUM(u.total_tokens), 0) FROM usage u WHERE u.session_id = s.id) AS total_tokens
                    FROM sessions s JOIN repos r ON r.id = s.repo_id
-                   WHERE r.repo_hash = ?
-                   ORDER BY s.updated_at DESC LIMIT ?""",
+                    WHERE r.repo_hash = ?
+                    ORDER BY s.updated_at DESC, s.rowid ASC LIMIT ?""",
                 (repo_hash, limit),
             ).fetchall()
         return conn.execute(
             """SELECT s.*, r.name AS repo_name, r.root_path AS repo_path,
-                      (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id) AS message_count,
-                      (SELECT COALESCE(SUM(u.total_tokens), 0) FROM usage u WHERE u.session_id = s.id) AS total_tokens
-               FROM sessions s JOIN repos r ON r.id = s.repo_id
-               ORDER BY s.updated_at DESC LIMIT ?""",
+                       (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id) AS message_count,
+                       (SELECT COALESCE(SUM(u.total_tokens), 0) FROM usage u WHERE u.session_id = s.id) AS total_tokens
+                FROM sessions s JOIN repos r ON r.id = s.repo_id
+                ORDER BY s.updated_at DESC, s.rowid ASC LIMIT ?""",
             (limit,),
         ).fetchall()
 

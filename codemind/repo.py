@@ -83,37 +83,47 @@ def _index_fresh(row, root: str, head_sha: str | None, force: bool) -> bool:
     mtime = row["indexed_mtime"]
     if mtime is None:
         return False
-    newest = _newest_source_mtime(root)
+    newest, count = _scan_freshness(root)
+    if count != row["file_count"]:
+        return False
     return newest is None or newest <= mtime
 
 
-def _newest_source_mtime(root: str) -> float | None:
-    """Cheap freshness check: max mtime of non-skipped files."""
+def _scan_freshness(root: str) -> tuple[float | None, int]:
     newest = None
+    count = 0
+    rules = indexer.load_ignore_rules(root)
+    ignore_file = os.path.join(root, indexer.IGNORE_FILE)
+    if os.path.isfile(ignore_file):
+        try:
+            newest = os.path.getmtime(ignore_file)
+        except OSError:
+            pass
     for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
         rel_dir = os.path.relpath(dirpath, root)
         rel_dir = "" if rel_dir == "." else rel_dir.replace(os.sep, "/")
         kept = []
         for d in dirnames:
             rel = f"{rel_dir}/{d}".strip("/") if rel_dir else d
-            if indexer.should_skip(rel):
+            if rules.should_skip(rel):
                 continue
             kept.append(d)
         dirnames[:] = kept
         for fname in filenames:
             rel = f"{rel_dir}/{fname}".strip("/") if rel_dir else fname
-            if indexer.should_skip(rel):
+            if rules.should_skip(rel):
                 continue
             abs_path = os.path.join(dirpath, fname)
             if os.path.islink(abs_path):
                 continue
+            count += 1
             try:
                 m = os.path.getmtime(abs_path)
                 if newest is None or m > newest:
                     newest = m
             except OSError:
                 pass
-    return newest
+    return newest, count
 
 
 def ensure_index(
@@ -142,7 +152,7 @@ def ensure_index(
         idx_path.parent.mkdir(parents=True, exist_ok=True)
         idx_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
         repo_id = row["id"] if row else "repo_" + rhash
-        newest = _newest_source_mtime(root)
+        newest, _ = _scan_freshness(root)
         db.upsert_repo(
             repo_id=repo_id,
             root_path=root,

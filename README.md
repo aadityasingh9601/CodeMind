@@ -44,7 +44,7 @@ Inside the TUI:
 - `/sessions` — pick/resume a saved session
 - `/rename <name>` — rename current session
 - `/usage` — show per-query token usage
-- `/index` — rebuild `codebase_lightweight.json`
+- `/index` — force-rebuild `codebase_lightweight.json` (normally automatic)
 - `/config` — show active config
 - `/help` — command list
 
@@ -76,6 +76,13 @@ codemind config show
 codemind config set-key <api-key> [provider]
 codemind config delete-key [provider]
 ```
+
+## Index freshness
+
+`codebase_lightweight.json` is cached per repository under the XDG data dir.
+
+- It is refreshed automatically on startup, when resuming a session, and before each question if the repo changed (new/edited/deleted indexed files, `.codemindignore` changes, or a new git HEAD).
+- Use `/index` or `codemind --reindex` to force a full rebuild at any time.
 
 ## Data locations (XDG)
 

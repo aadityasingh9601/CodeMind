@@ -106,6 +106,14 @@ def save_session_state(rlm: RLM, state_path: str) -> str:
     return persistent_session.PersistentSession(rlm).save(state_path)
 
 
+def update_context(rlm: RLM, lightweight_data: dict) -> None:
+    env = getattr(rlm, "_persistent_env", None)
+    if env is None:
+        return
+    env.locals["context_0"] = lightweight_data
+    env.locals["context"] = lightweight_data
+
+
 def usage_from_result(result: Any) -> dict[str, int]:
     summary = getattr(result, "usage_summary", None)
     metadata = getattr(result, "metadata", None) or {}

@@ -95,6 +95,21 @@ def test_setup_code_blocks_io_pathlib_and_reflection(tmp_path):
     assert "path" not in guardrails._SAFE_OS_PROXY.__dict__
 
 
+def test_jailed_open_excludes_cwd_outside_repo(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    home.mkdir()
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (home / "secrets.json").write_text('{"openrouter": "SYNTHETIC_KEY"}')
+    (repo / "ok.txt").write_text("safe")
+    monkeypatch.chdir(home)
+    b = {"open": open, "__import__": __import__}
+    guardrails._apply_repl_guardrails(b, str(repo))
+    assert b["open"](str(repo / "ok.txt")).read() == "safe"
+    with pytest.raises(PermissionError):
+        b["open"](str(home / "secrets.json"))
+
+
 @pytest.mark.parametrize("snippet", [
     "import io; io.open('.env').read()",
     "import pathlib; pathlib.Path('x.txt').write_text('bad')",
